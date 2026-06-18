@@ -27,7 +27,7 @@
                     Group ({{ $contact->members->count() }} members): {{ $contact->members->pluck('name')->take(3)->implode(', ') }}{{ $contact->members->count() > 3 ? '...' : '' }}
                 @else
                     @if($contact->status?->is_online)
-                        Online
+                        Active now
                     @else
                         Last seen {{ $contact->status?->last_seen ? $contact->status->last_seen->diffForHumans() : 'never' }}
                     @endif
@@ -38,6 +38,25 @@
 
     @if($isGroup ?? false)
         <div class="flex items-center space-x-2 flex-shrink-0" id="group-header-actions-container">
+            <button type="button" 
+                    id="toggle-summary-btn" 
+                    class="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-all flex items-center space-x-1.5 shadow-sm"
+                    title="View Conversation Summary">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                <span>Summary</span>
+            </button>
+            <button type="button" 
+                    id="open-tasks-btn" 
+                    class="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-all flex items-center space-x-1.5 shadow-sm"
+                    title="View Tasks">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                </svg>
+                <span>Tasks</span>
+                <span id="tasks-badge" class="{{ ($pendingTasksCount ?? 0) > 0 ? '' : 'hidden' }} ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-indigo-600 text-white rounded-full">{{ $pendingTasksCount ?? 0 }}</span>
+            </button>
             @php
                 $currentUserMember = $contact->members->firstWhere('id', auth()->id());
                 $isAdmin = $currentUserMember && $currentUserMember->pivot->role === 'admin';
@@ -80,6 +99,25 @@
         </div>
     @else
         <div class="flex items-center space-x-2 flex-shrink-0" id="contact-header-actions-container">
+            <button type="button" 
+                    id="toggle-summary-btn" 
+                    class="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-all flex items-center space-x-1.5 shadow-sm"
+                    title="View Conversation Summary">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                <span>Summary</span>
+            </button>
+            <button type="button" 
+                    id="open-tasks-btn" 
+                    class="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-all flex items-center space-x-1.5 shadow-sm"
+                    title="View Tasks">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                </svg>
+                <span>Tasks</span>
+                <span id="tasks-badge" class="{{ ($pendingTasksCount ?? 0) > 0 ? '' : 'hidden' }} ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-indigo-600 text-white rounded-full">{{ $pendingTasksCount ?? 0 }}</span>
+            </button>
             @php
                 $user = auth()->user();
                 $isBlocked = $user->hasBlocked($contact->id);

@@ -20,7 +20,7 @@
             
             @if(!$contact->is_group)
                 <div class="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-white status-indicator {{ $contact->status?->is_online ? 'bg-emerald-500' : 'bg-gray-400' }}"
-                     id="status-dot-user-{{ $contact->id }}"></div>
+                     id="status-dot-{{ $contact->id }}"></div>
             @else
                 <div class="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-white bg-indigo-500 flex items-center justify-center text-[8px] text-white font-bold">G</div>
             @endif

@@ -50,14 +50,26 @@ class ChatController extends Controller
         $isBlockedBy = $user->isBlockedBy($contactId);
         $isMuted = $user->hasMuted($contactId);
 
+        $pendingTasksCount = \App\Models\Task::whereNull('group_id')
+            ->where(function ($q) use ($userId, $contactId) {
+                $q->where(function ($sq) use ($userId, $contactId) {
+                    $sq->where('created_by', $userId)->where('direct_user_id', $contactId);
+                })->orWhere(function ($sq) use ($userId, $contactId) {
+                    $sq->where('created_by', $contactId)->where('direct_user_id', $userId);
+                });
+            })
+            ->whereIn('status', ['pending', 'in_progress'])
+            ->count();
+
         // Render the chat messages view and return it as HTML along with user status
         $messagesHtml = view('chat.partials.messages', compact('messages', 'contact'))->render();
-        $headerHtml = view('chat.partials.header', compact('contact'))->render();
+        $headerHtml = view('chat.partials.header', compact('contact', 'pendingTasksCount'))->render();
 
         return response()->json([
             'success' => true,
             'messages_html' => $messagesHtml,
             'header_html' => $headerHtml,
+            'pending_tasks_count' => $pendingTasksCount,
             'contact' => [
                 'id' => $contact->id,
                 'name' => $contact->name,
@@ -76,8 +88,9 @@ class ChatController extends Controller
     public function sendMessage(Request $request, $contactId)
     {
         $validator = Validator::make($request->all(), [
-            'message' => 'required_without:attachment|nullable|string|max:1000',
+            'message' => 'required_without:attachment|required_without:attachment_id|nullable|string|max:1000',
             'attachment' => 'nullable|file|mimes:jpg,png,pdf,webm,mp3,wav,ogg,m4a,mp4|max:5120', // Max 5MB for voice notes
+            'attachment_id' => 'nullable|integer|exists:' . (new \App\Models\Attachment())->getTable() . ',id',
         ]);
 
         if ($validator->fails()) {
@@ -103,10 +116,11 @@ class ChatController extends Controller
             $senderId,
             $contactId,
             $request->input('message'),
-            $request->file('attachment')
+            $request->file('attachment'),
+            $request->input('attachment_id')
         );
 
-        $message->load('sender');
+        $message->load(['sender', 'attachmentRelation']);
 
         // Send notification (dispatch event via active driver: DB/Echo or Kafka)
         $this->notificationService->send($message);
@@ -122,14 +136,75 @@ class ChatController extends Controller
     }
 
     /**
+     * Upload an attachment and save its metadata.
+     */
+    public function uploadAttachment(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'file' => 'required|file|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,zip,mp4,webm,mov,avi,mkv|max:20480',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $file = $request->file('file');
+        $datePath = now()->format('Y/m/d');
+        $fileName = $file->getClientOriginalName();
+        $storedPath = $file->storeAs("attachments/{$datePath}", uniqid() . '_' . $fileName, 'public');
+
+        $attachment = \App\Models\Attachment::create([
+            'file_name' => $fileName,
+            'file_path' => $storedPath,
+            'file_size' => $file->getSize(),
+            'file_type' => $file->getClientMimeType(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'attachment' => $attachment,
+        ]);
+    }
+
+    /**
      * Broadcast user typing indicator status.
      */
     public function sendTyping(Request $request, $contactId)
     {
         $senderId = Auth::id();
+        $senderName = Auth::user()->name;
         $isTyping = (bool) $request->input('is_typing', false);
 
-        broadcast(new UserTyping($senderId, $contactId, $isTyping))->toOthers();
+        broadcast(new UserTyping($senderId, $senderName, $contactId, $isTyping))->toOthers();
+
+        return response()->json(['success' => true]);
+    }
+
+    /**
+     * Broadcast group user typing indicator status.
+     */
+    public function sendGroupTyping(Request $request, $groupId)
+    {
+        $senderId = Auth::id();
+        $senderName = Auth::user()->name;
+        $isTyping = (bool) $request->input('is_typing', false);
+
+        $group = Group::findOrFail($groupId);
+
+        // Verify that the user is actually a member of the group
+        if (!$group->members->contains($senderId)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        // Get other group members
+        $members = $group->members()->where('users.id', '!=', $senderId)->get();
+
+        foreach ($members as $member) {
+            broadcast(new UserTyping($senderId, $senderName, $member->id, $isTyping, $groupId))->toOthers();
+        }
 
         return response()->json(['success' => true]);
     }
@@ -168,6 +243,10 @@ class ChatController extends Controller
         // Mark group messages as read/seen for the user
         $this->chatService->markGroupAsRead($userId, $groupId);
 
+        $pendingTasksCount = \App\Models\Task::where('group_id', $groupId)
+            ->whereIn('status', ['pending', 'in_progress'])
+            ->count();
+
         // Render the chat messages view and return it as HTML
         $messagesHtml = view('chat.partials.messages', [
             'messages' => $messages, 
@@ -177,13 +256,15 @@ class ChatController extends Controller
 
         $headerHtml = view('chat.partials.header', [
             'contact' => $group, 
-            'isGroup' => true
+            'isGroup' => true,
+            'pendingTasksCount' => $pendingTasksCount
         ])->render();
 
         return response()->json([
             'success' => true,
             'messages_html' => $messagesHtml,
             'header_html' => $headerHtml,
+            'pending_tasks_count' => $pendingTasksCount,
             'contact' => [
                 'id' => $group->id,
                 'name' => $group->name,
@@ -200,8 +281,9 @@ class ChatController extends Controller
     public function sendGroupMessage(Request $request, $groupId)
     {
         $validator = Validator::make($request->all(), [
-            'message' => 'required_without:attachment|nullable|string|max:1000',
+            'message' => 'required_without:attachment|required_without:attachment_id|nullable|string|max:1000',
             'attachment' => 'nullable|file|mimes:jpg,png,pdf,webm,mp3,wav,ogg,m4a,mp4|max:5120', // Max 5MB for voice notes
+            'attachment_id' => 'nullable|integer|exists:' . (new \App\Models\Attachment())->getTable() . ',id',
         ]);
 
         if ($validator->fails()) {
@@ -218,10 +300,11 @@ class ChatController extends Controller
             $senderId,
             $groupId,
             $request->input('message'),
-            $request->file('attachment')
+            $request->file('attachment'),
+            $request->input('attachment_id')
         );
 
-        $message->load(['sender', 'group']);
+        $message->load(['sender', 'group', 'attachmentRelation']);
 
         // Send notifications (dispatch events to all group members)
         $this->notificationService->send($message);
@@ -296,7 +379,10 @@ class ChatController extends Controller
         }
 
         if (!$message->is_delivered && !$message->is_seen && !$message->is_read) {
-            $message->update(['is_delivered' => true]);
+            $message->update([
+                'is_delivered' => true,
+                'status' => 'delivered'
+            ]);
             
             // Broadcast delivery event back to sender
             broadcast(new \App\Events\MessageDelivered(Auth::id(), $message->sender_id, $message->id))->toOthers();
@@ -401,12 +487,13 @@ class ChatController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
-        $members = $group->members()->get()->map(function ($user) {
+        $members = $group->members()->with('status')->get()->map(function ($user) {
             return [
                 'id' => $user->id,
                 'name' => $user->name,
                 'avatar_url' => $user->avatar_url,
-                'role' => $user->pivot->role
+                'role' => $user->pivot->role,
+                'is_online' => $user->status?->is_online ?? false,
             ];
         });
 
@@ -683,5 +770,110 @@ class ChatController extends Controller
                 'message' => 'Conversation deleted successfully.'
             ]);
         }
+    }
+
+    /**
+     * Search messages, users, and groups with advanced filters.
+     */
+    public function searchMessages(Request $request)
+    {
+        $userId = Auth::id();
+        $searchTerm = $request->input('query');
+        
+        // Base query for messages this user has access to
+        $groupIds = Auth::user()->groups()->pluck('groups.id')->toArray();
+        
+        $messageQuery = Message::query()
+            ->where(function ($q) use ($userId, $groupIds) {
+                $q->where('sender_id', $userId)
+                  ->orWhere('receiver_id', $userId)
+                  ->orWhereIn('group_id', $groupIds);
+            });
+
+        // 1. Text Search Filter
+        if ($searchTerm) {
+            if (strlen($searchTerm) >= 3 && \Illuminate\Support\Facades\DB::connection()->getDriverName() !== 'sqlite') {
+                // MySQL Fulltext Search optimization
+                $words = explode(' ', $searchTerm);
+                $booleanQuery = '';
+                foreach ($words as $word) {
+                    $word = trim($word);
+                    if ($word) {
+                        $booleanQuery .= '+' . preg_replace('/[+\-><()~*\"@]+/', '', $word) . '* ';
+                    }
+                }
+                $booleanQuery = trim($booleanQuery);
+                
+                if (!empty($booleanQuery)) {
+                    $messageQuery->whereRaw("MATCH(message) AGAINST(? IN BOOLEAN MODE)", [$booleanQuery]);
+                } else {
+                    $messageQuery->where('message', 'like', '%' . $searchTerm . '%');
+                }
+            } else {
+                $messageQuery->where('message', 'like', '%' . $searchTerm . '%');
+            }
+        }
+
+        // 2. Date Range Filter
+        if ($request->filled('start_date')) {
+            $messageQuery->whereDate('created_at', '>=', $request->input('start_date'));
+        }
+        if ($request->filled('end_date')) {
+            $messageQuery->whereDate('created_at', '<=', $request->input('end_date'));
+        }
+
+        // 3. Sender Filter
+        if ($request->filled('sender_id')) {
+            $messageQuery->where('sender_id', $request->input('sender_id'));
+        }
+
+        // 4. Conversation Filter
+        if ($request->filled('conversation_id') && $request->filled('conversation_type')) {
+            $cId = $request->input('conversation_id');
+            $cType = $request->input('conversation_type');
+            
+            if ($cType === 'group') {
+                $messageQuery->where('group_id', $cId);
+            } else {
+                $messageQuery->where(function ($q) use ($userId, $cId) {
+                    $q->where(function ($sq) use ($userId, $cId) {
+                        $sq->where('sender_id', $userId)->where('receiver_id', $cId);
+                    })->orWhere(function ($sq) use ($userId, $cId) {
+                        $sq->where('sender_id', $cId)->where('receiver_id', $userId);
+                    });
+                })->whereNull('group_id');
+            }
+        }
+
+        // Paginate message results (10 items per page)
+        $messages = $messageQuery->with(['sender', 'group', 'attachmentRelation'])
+            ->orderBy('created_at', 'desc')
+            ->paginate(10)
+            ->withQueryString();
+
+        // Search Users matching query
+        $users = collect();
+        if ($searchTerm) {
+            $users = User::where('id', '!=', $userId)
+                ->where('name', 'like', '%' . $searchTerm . '%')
+                ->limit(10)
+                ->get();
+        }
+
+        // Search Groups matching query (only where user is a member)
+        $groups = collect();
+        if ($searchTerm) {
+            $groups = Auth::user()->groups()
+                ->where('name', 'like', '%' . $searchTerm . '%')
+                ->limit(10)
+                ->get();
+        }
+
+        return response()->json([
+            'success' => true,
+            'messages' => $messages,
+            'users' => $users,
+            'groups' => $groups,
+        ]);
     }
 }

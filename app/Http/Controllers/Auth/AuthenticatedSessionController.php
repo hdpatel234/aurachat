@@ -34,6 +34,8 @@ class AuthenticatedSessionController extends Controller
             ['is_online' => true, 'last_seen' => now()]
         );
 
+        broadcast(new \App\Events\UserPresenceChanged(Auth::id(), true, now()))->toOthers();
+
         return redirect()->intended(route('dashboard', absolute: false));
     }
 
@@ -43,11 +45,14 @@ class AuthenticatedSessionController extends Controller
     public function destroy(Request $request): RedirectResponse
     {
         if (Auth::check()) {
+            $userId = Auth::id();
             // Mark user offline
             \App\Models\UserStatus::updateOrCreate(
-                ['user_id' => Auth::id()],
+                ['user_id' => $userId],
                 ['is_online' => false, 'last_seen' => now()]
             );
+
+            broadcast(new \App\Events\UserPresenceChanged($userId, false, now()))->toOthers();
         }
 
         Auth::guard('web')->logout();

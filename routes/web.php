@@ -4,6 +4,9 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\PresenceController;
+use App\Http\Controllers\TaskController;
+use App\Http\Controllers\NoteController;
+use App\Http\Controllers\PollController;
 use Illuminate\Support\Facades\Route;
 
 // Redirect to login if unauthenticated
@@ -27,6 +30,15 @@ Route::middleware(['auth'])->group(function () {
 
     // One-to-One Chat routes
     Route::prefix('chat')->name('chat.')->group(function () {
+        Route::post('/attachments/upload', [ChatController::class, 'uploadAttachment'])->name('attachments.upload');
+        Route::get('/search', [ChatController::class, 'searchMessages'])->name('search');
+
+        // Tasks routes
+        Route::get('/tasks', [TaskController::class, 'index'])->name('tasks.index');
+        Route::post('/tasks', [TaskController::class, 'store'])->name('tasks.store');
+        Route::put('/tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
+        Route::delete('/tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
+
         Route::get('/{contactId}', [ChatController::class, 'openChat'])->name('open');
         Route::post('/{contactId}/send', [ChatController::class, 'sendMessage'])->name('send');
         Route::post('/{contactId}/typing', [ChatController::class, 'sendTyping'])->name('typing');
@@ -46,6 +58,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/chat/group/{groupId}', [ChatController::class, 'openGroupChat'])->name('chat.group.open');
     Route::post('/chat/group/{groupId}/send', [ChatController::class, 'sendGroupMessage'])->name('chat.group.send');
     Route::post('/chat/group/{groupId}/seen', [ChatController::class, 'markGroupSeen'])->name('chat.group.seen');
+    Route::post('/chat/group/{groupId}/typing', [ChatController::class, 'sendGroupTyping'])->name('chat.group.typing');
     Route::get('/chat/group/{group}/details', [ChatController::class, 'getGroupDetails'])->name('chat.group.details');
     Route::post('/chat/group/{group}/update', [ChatController::class, 'updateGroupDetails'])->name('chat.group.update');
     Route::post('/chat/group/{group}/member/{user}/role', [ChatController::class, 'updateMemberRole'])->name('chat.group.member.role');
@@ -53,6 +66,20 @@ Route::middleware(['auth'])->group(function () {
 
     // Presence / Status Route
     Route::post('/presence/status', [PresenceController::class, 'updateStatus'])->name('presence.status');
+
+    // Notes management
+    Route::post('notes/{note}/collaborators', [NoteController::class, 'updateCollaborators'])->name('notes.collaborators.update');
+    Route::post('notes/{note}/versions/{version}/restore', [NoteController::class, 'restoreVersion'])->name('notes.versions.restore');
+    Route::resource('notes', NoteController::class);
+
+    // Polls management
+    Route::post('chat/polls', [PollController::class, 'store'])->name('chat.polls.store');
+    Route::post('chat/polls/{poll}/vote', [PollController::class, 'vote'])->name('chat.polls.vote');
+    Route::delete('chat/polls/{poll}/vote', [PollController::class, 'clearVote'])->name('chat.polls.clear-vote');
+
+    // Conversation summaries
+    Route::get('chat/conversations/{conversationId}/summary', [\App\Http\Controllers\ConversationSummaryController::class, 'show'])->name('chat.summary.show');
+    Route::post('chat/conversations/{conversationId}/summary', [\App\Http\Controllers\ConversationSummaryController::class, 'trigger'])->name('chat.summary.trigger');
 
     // Profile management
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

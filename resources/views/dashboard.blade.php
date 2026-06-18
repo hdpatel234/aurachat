@@ -19,6 +19,18 @@
         .palette-emoji-btn:active {
             transform: scale(0.9);
         }
+
+        /* Search highlights */
+        @keyframes pulse-highlight {
+            0% { box-shadow: 0 0 0 0px rgba(99, 102, 241, 0.6); transform: scale(1); }
+            30% { box-shadow: 0 0 0 8px rgba(99, 102, 241, 0.4); transform: scale(1.02); }
+            70% { box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2); transform: scale(1.01); }
+            100% { box-shadow: 0 0 0 0px rgba(99, 102, 241, 0); transform: scale(1); }
+        }
+        .message-highlight-flash {
+            animation: pulse-highlight 2s ease-in-out;
+            border-color: rgb(99, 102, 241) !important;
+        }
     </style>
     <div class="py-0 sm:py-6 h-[calc(100vh-64px)] overflow-hidden bg-slate-50">
         <div class="max-w-7xl mx-auto h-full px-0 sm:px-6 lg:px-8">
@@ -57,8 +69,13 @@
                             </span>
                             <input type="text" 
                                    id="search-input" 
-                                   class="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors" 
+                                   class="w-full pl-9 pr-10 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors" 
                                    placeholder="Search chats...">
+                            <button id="open-advanced-search-btn" type="button" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-indigo-600 focus:outline-none transition-colors duration-150" title="Advanced Search (Ctrl+Shift+F)">
+                                <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                                </svg>
+                            </button>
                         </div>
                         <button id="open-create-group-btn-alt" class="px-3.5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-all hover:shadow-indigo-100 flex items-center space-x-1.5 whitespace-nowrap" title="Create New Group">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -104,105 +121,405 @@
                             <!-- Populated via AJAX -->
                         </div>
 
-                        <!-- Chat Messages Screen -->
-                        <div id="chat-messages" class="flex-1 overflow-y-auto bg-slate-100 min-h-0 relative">
-                            <!-- Populated via AJAX -->
-                        </div>
+                        <!-- Main Chat View + Summary Sidebar Container -->
+                        <div class="flex-1 flex overflow-hidden min-h-0 relative">
+                            <!-- Left: Messages Frame -->
+                            <div class="flex-1 flex flex-col min-h-0 bg-slate-100 border-r border-slate-200/60">
+                                <!-- Chat Messages Screen -->
+                                <div id="chat-messages" class="flex-1 overflow-y-auto bg-slate-100 min-h-0 relative">
+                                    <!-- Populated via AJAX -->
+                                </div>
 
-                        <!-- Typing Indicator Banner -->
-                        <div id="typing-indicator" class="h-6 px-6 text-xs text-indigo-600 font-semibold bg-slate-100 flex items-center hidden flex-shrink-0 animate-pulse">
-                            <span>Typing...</span>
-                        </div>
+                                <!-- Typing Indicator Banner -->
+                                <div id="typing-indicator" class="h-6 px-6 text-xs text-indigo-600 font-semibold bg-slate-100 flex items-center hidden flex-shrink-0 animate-pulse">
+                                    <span>Typing...</span>
+                                </div>
 
-                        <!-- Form Bottom Section -->
-                        <form id="chat-form" class="border-t border-slate-200/60 bg-white px-4 py-3 flex items-center space-x-3 flex-shrink-0 z-10" enctype="multipart/form-data">
-                            @csrf
-                            <!-- Attachment Trigger -->
-                            <div class="relative">
-                                <input type="file" id="attachment-input" name="attachment" class="hidden" accept=".jpg,.png,.pdf,.webm,.mp3,.wav,.ogg,.m4a,.mp4">
-                                <button type="button" id="attachment-btn" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-slate-50 focus:outline-none transition-colors duration-150" title="Attach Files (Max 5MB)">
-                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
-                                    </svg>
-                                </button>
-                            </div>
-
-                            <!-- Audio Record Trigger -->
-                            <div class="relative">
-                                <button type="button" id="record-audio-btn" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-slate-50 focus:outline-none transition-colors duration-150" title="Record Voice Note">
-                                    <svg class="w-6 h-6 mic-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
-                                    </svg>
-                                    <span class="recording-indicator hidden flex h-3 w-3 absolute top-1 right-1">
-                                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                                        <span class="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
-                                    </span>
-                                </button>
-                            </div>
-
-                            <!-- Emoji Picker Trigger & Dropdown -->
-                            <div class="relative" id="emoji-picker-container">
-                                <button type="button" id="emoji-picker-btn" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-slate-50 focus:outline-none transition-colors duration-150" title="Choose Emoji">
-                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                    </svg>
-                                </button>
-                                
-                                <!-- Emoji Palette Popover -->
-                                <div id="emoji-palette-popover" class="absolute z-50 hidden" style="bottom: 100%; left: 0; margin-bottom: 8px; width: 280px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05); padding: 12px; flex-direction: column;">
-                                    <!-- Mode Switcher -->
-                                    <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 8px;">
-                                        <span style="font-size: 10px; font-weight: bold; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; user-select: none;">Emoji Mode</span>
-                                        <div style="display: flex; align-items: center; background-color: #f1f5f9; padding: 2px; border-radius: 8px; border: 1px solid #e2e8f0;">
-                                            <button type="button" id="emoji-mode-insert" style="padding: 2px 8px; font-size: 9px; font-weight: bold; border-radius: 6px; cursor: pointer; border: none; background-color: #ffffff; color: #4f46e5; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); transition: all 0.2s;" data-mode="insert">
-                                                Insert
-                                            </button>
-                                            <button type="button" id="emoji-mode-send" style="padding: 2px 8px; font-size: 9px; font-weight: bold; border-radius: 6px; cursor: pointer; border: none; background-color: transparent; color: #64748b; transition: all 0.2s;" data-mode="send">
-                                                Quick Send
-                                            </button>
-                                        </div>
+                                <!-- Upload Progress Area -->
+                                <div id="upload-progress-container" class="hidden px-4 py-2 border-t border-slate-200/60 bg-white space-y-1 flex-shrink-0">
+                                    <div class="flex items-center justify-between text-xs text-slate-600 font-semibold">
+                                        <span class="truncate flex-1 text-slate-500" id="upload-file-name">Uploading...</span>
+                                        <span class="ml-2 flex-shrink-0 text-indigo-650 text-indigo-600" id="upload-percentage">0%</span>
                                     </div>
-                                    
-                                    <!-- Emojis Grid -->
-                                    <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 180px; overflow-y: auto; padding-right: 4px;">
-                                        @foreach(['😀', '😂', '😍', '👍', '❤️', '🔥', '🎉', '🚀', '👏', '🙏', '😢', '😡', '😮', '🤔', '😎', '💩', '👀', '✨', '💯', '🌟', '🤝', '🥳', '💡', '🤫', '🤦', '🤷', '🌈', '🍕', '🍺', '☕'] as $emoji)
-                                            <button type="button" class="palette-emoji-btn" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; font-size: 18px; border-radius: 8px; border: none; background: transparent; cursor: pointer; transition: all 0.15s;" data-emoji="{{ $emoji }}">
-                                                {{ $emoji }}
-                                            </button>
-                                        @endforeach
+                                    <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                        <div id="upload-progress-bar" class="bg-indigo-500 h-full w-0 transition-all duration-150"></div>
                                     </div>
                                 </div>
+
+                                <!-- Form Bottom Section -->
+                                <form id="chat-form" class="border-t border-slate-200/60 bg-white px-4 py-3 flex items-center space-x-3 flex-shrink-0 z-10" enctype="multipart/form-data">
+                                    @csrf
+                                    <input type="hidden" name="attachment_id" id="attachment-id-input" value="">
+                                    <!-- Attachment Trigger -->
+                                    <div class="relative">
+                                        <input type="file" id="attachment-input" name="attachment" class="hidden" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.zip,.mp4,.webm,.mov,.avi,.mkv">
+                                        <button type="button" id="attachment-btn" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-slate-50 focus:outline-none transition-colors duration-150" title="Attach Files (Max 20MB)">
+                                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
+                                            </svg>
+                                        </button>
+                                    </div>
+
+                                    <!-- Poll Trigger -->
+                                    <div class="relative" id="create-poll-btn-container" style="display: none;">
+                                        <button type="button" id="create-poll-btn" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-slate-50 focus:outline-none transition-colors duration-150" title="Create Poll">
+                                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                                            </svg>
+                                        </button>
+                                    </div>
+
+                                    <!-- Audio Record Trigger -->
+                                    <div class="relative">
+                                        <button type="button" id="record-audio-btn" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-slate-50 focus:outline-none transition-colors duration-150" title="Record Voice Note">
+                                            <svg class="w-6 h-6 mic-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                                            </svg>
+                                            <span class="recording-indicator hidden flex h-3 w-3 absolute top-1 right-1">
+                                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                                                <span class="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
+                                            </span>
+                                        </button>
+                                    </div>
+
+                                    <!-- Emoji Picker Trigger & Dropdown -->
+                                    <div class="relative" id="emoji-picker-container">
+                                        <button type="button" id="emoji-picker-btn" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-slate-50 focus:outline-none transition-colors duration-150" title="Choose Emoji">
+                                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                            </svg>
+                                        </button>
+                                        
+                                        <!-- Emoji Palette Popover -->
+                                        <div id="emoji-palette-popover" class="absolute z-50 hidden" style="bottom: 100%; left: 0; margin-bottom: 8px; width: 280px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05); padding: 12px; flex-direction: column;">
+                                            <!-- Mode Switcher -->
+                                            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 8px;">
+                                                <span style="font-size: 10px; font-weight: bold; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; user-select: none;">Emoji Mode</span>
+                                                <div style="display: flex; align-items: center; background-color: #f1f5f9; padding: 2px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                                                    <button type="button" id="emoji-mode-insert" style="padding: 2px 8px; font-size: 9px; font-weight: bold; border-radius: 6px; cursor: pointer; border: none; background-color: #ffffff; color: #4f46e5; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); transition: all 0.2s;" data-mode="insert">
+                                                        Insert
+                                                    </button>
+                                                    <button type="button" id="emoji-mode-send" style="padding: 2px 8px; font-size: 9px; font-weight: bold; border-radius: 6px; cursor: pointer; border: none; background-color: transparent; color: #64748b; transition: all 0.2s;" data-mode="send">
+                                                        Quick Send
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            
+                                            <!-- Emojis Grid -->
+                                            <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 180px; overflow-y: auto; padding-right: 4px;">
+                                                @foreach(['😀', '😂', '😍', '👍', '❤️', '🔥', '🎉', '🚀', '👏', '🙏', '😢', '😡', '😮', '🤔', '😎', '💩', '👀', '✨', '💯', '🌟', '🤝', '🥳', '💡', '🤫', '🤦', '🤷', '🌈', '🍕', '🍺', '☕'] as $emoji)
+                                                    <button type="button" class="palette-emoji-btn" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; font-size: 18px; border-radius: 8px; border: none; background: transparent; cursor: pointer; transition: all 0.15s;" data-emoji="{{ $emoji }}">
+                                                        {{ $emoji }}
+                                                    </button>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                     <!-- Selected File Badge -->
+                                     <div id="file-badge" class="hidden flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-semibold max-w-[200px]">
+                                         <div id="file-preview-thumbnail" class="w-6 h-6 rounded overflow-hidden bg-slate-200 hidden flex-shrink-0 flex items-center justify-center"></div>
+                                         <span id="file-name" class="truncate flex-1">file.pdf</span>
+                                         <button type="button" id="remove-file-btn" class="text-indigo-400 hover:text-indigo-700 focus:outline-none flex-shrink-0">
+                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                         </button>
+                                     </div>
+
+                                    <!-- Text Input -->
+                                    <input type="text" 
+                                           id="message-input" 
+                                           name="message" 
+                                           autocomplete="off"
+                                           class="flex-1 border-slate-200 focus:border-indigo-500 focus:ring focus:ring-indigo-100 rounded-xl px-4 py-2.5 text-sm transition-shadow duration-150" 
+                                           placeholder="Type a message..." 
+                                           maxlength="1000">
+
+                                    <!-- Send Button -->
+                                    <button type="submit" id="send-btn" class="p-2.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl shadow-sm hover:shadow transition-all duration-150 focus:outline-none flex items-center justify-center">
+                                        <svg class="w-5 h-5 transform rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+                                        </svg>
+                                    </button>
+                                </form>
                             </div>
 
-                            <!-- Selected File Badge -->
-                            <div id="file-badge" class="hidden flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-semibold max-w-[150px]">
-                                <span id="file-name" class="truncate">file.pdf</span>
-                                <button type="button" id="remove-file-btn" class="text-indigo-400 hover:text-indigo-700 focus:outline-none">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                </button>
+                            <!-- Right: Collapsible Summary Sidebar -->
+                            <div id="summary-sidebar" class="w-80 bg-white border-l border-slate-200/60 flex flex-col h-full flex-shrink-0 hidden transition-all duration-300">
+                                <!-- Sidebar Header -->
+                                <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                                    <h3 class="text-sm font-bold text-slate-800 flex items-center select-none">
+                                        <svg class="w-4.5 h-4.5 text-indigo-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                        </svg>
+                                        Conversation Summary
+                                    </h3>
+                                    <button id="close-summary-sidebar-btn" type="button" class="p-1 rounded-lg text-slate-400 hover:bg-slate-150 hover:text-slate-600 transition-colors">
+                                        <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <!-- Summary Body -->
+                                <div id="summary-sidebar-body" class="flex-1 overflow-y-auto p-4 space-y-4 text-xs text-slate-600">
+                                    <!-- Populated via JS -->
+                                </div>
+                                <!-- Sidebar Actions -->
+                                <div class="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-col space-y-2 flex-shrink-0">
+                                    <button type="button" id="generate-summary-btn" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition-all hover:shadow-indigo-100 text-xs flex items-center justify-center space-x-1">
+                                        <svg class="w-4.5 h-4.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.283 8H18v3zM4 9h3v3M4 9V6a8.001 8.001 0 0115.356-2H21"></path>
+                                        </svg>
+                                        <span>Generate Summary</span>
+                                    </button>
+                                </div>
                             </div>
-
-                            <!-- Text Input -->
-                            <input type="text" 
-                                   id="message-input" 
-                                   name="message" 
-                                   autocomplete="off"
-                                   class="flex-1 border-slate-200 focus:border-indigo-500 focus:ring focus:ring-indigo-100 rounded-xl px-4 py-2.5 text-sm transition-shadow duration-150" 
-                                   placeholder="Type a message..." 
-                                   maxlength="1000">
-
-                            <!-- Send Button -->
-                            <button type="submit" id="send-btn" class="p-2.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl shadow-sm hover:shadow transition-all duration-150 focus:outline-none flex items-center justify-center">
-                                <svg class="w-5 h-5 transform rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
-                                </svg>
-                            </button>
-                        </form>
+                        </div>
                     </div>
 
                 </div>
 
             </div>
+        </div>
+    </div>
+
+    <!-- Advanced Search Modal -->
+    <div id="advanced-search-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm hidden">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl border border-slate-100 overflow-hidden transform transition-all duration-300 scale-95 opacity-0 flex flex-col max-h-[90vh]" id="advanced-search-modal-content">
+            <!-- Modal Header -->
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+                <div class="flex items-center space-x-2">
+                    <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                    <h3 class="text-base font-bold text-slate-800">Advanced Search</h3>
+                </div>
+                <button id="close-advanced-search-modal" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Modal Body (Scrollable) -->
+            <div class="flex-1 overflow-y-auto p-6 space-y-5">
+                <!-- Search bar & Submit -->
+                <form id="advanced-search-form" class="space-y-4">
+                    <div class="flex items-center space-x-2">
+                        <div class="relative flex-1">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                </svg>
+                            </span>
+                            <input type="text" 
+                                   id="adv-search-query" 
+                                   class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors" 
+                                   placeholder="Search for messages, users, or groups..."
+                                   autocomplete="off">
+                        </div>
+                        <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold rounded-xl text-sm shadow-sm hover:shadow transition-all duration-150 flex items-center space-x-1">
+                            <span>Search</span>
+                        </button>
+                    </div>
+
+                    <!-- Filters Toggle -->
+                    <div class="border border-slate-100 rounded-2xl p-4 bg-slate-50/50 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center">
+                                <svg class="w-3.5 h-3.5 mr-1 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
+                                </svg>
+                                Search Filters
+                            </h4>
+                            <button type="button" id="clear-search-filters" class="text-[10px] font-semibold text-slate-400 hover:text-indigo-600 transition-colors">Clear Filters</button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <!-- Sender Select -->
+                            <div>
+                                <label for="adv-search-sender" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Sender</label>
+                                <select id="adv-search-sender" class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors focus:outline-none">
+                                    <option value="">Any Sender</option>
+                                    <option value="{{ auth()->id() }}">Me (You)</option>
+                                    @foreach($contacts as $chat)
+                                        @if(!($chat->is_group ?? false))
+                                            <option value="{{ $chat->id }}">{{ $chat->name }}</option>
+                                        @endif
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <!-- Conversation Select -->
+                            <div>
+                                <label for="adv-search-conversation" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Conversation</label>
+                                <select id="adv-search-conversation" class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors focus:outline-none">
+                                    <option value="">Any Conversation</option>
+                                    @foreach($contacts as $chat)
+                                        @if($chat->is_group ?? false)
+                                            <option value="{{ $chat->id }}" data-type="group">Group: {{ $chat->name }}</option>
+                                        @else
+                                            <option value="{{ $chat->id }}" data-type="direct">Direct: {{ $chat->name }}</option>
+                                        @endif
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <!-- Date Range -->
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Date Range</label>
+                                <div class="flex items-center space-x-1.5">
+                                    <input type="date" id="adv-search-start-date" class="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none">
+                                    <span class="text-slate-400 text-xs">to</span>
+                                    <input type="date" id="adv-search-end-date" class="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Tabs -->
+                <div class="border-b border-slate-100 flex items-center space-x-6 flex-shrink-0" id="adv-search-tabs">
+                    <button class="adv-search-tab border-b-2 border-indigo-600 pb-2.5 text-sm font-bold text-indigo-600 flex items-center space-x-1.5 focus:outline-none" data-tab="messages">
+                        <span>Messages</span>
+                        <span class="px-1.5 py-0.5 text-[10px] bg-indigo-50 text-indigo-600 rounded-full font-bold hidden" id="adv-count-messages">0</span>
+                    </button>
+                    <button class="adv-search-tab border-b-2 border-transparent pb-2.5 text-sm font-semibold text-slate-500 hover:text-slate-700 flex items-center space-x-1.5 focus:outline-none" data-tab="users">
+                        <span>People</span>
+                        <span class="px-1.5 py-0.5 text-[10px] bg-slate-100 text-slate-600 rounded-full font-bold hidden" id="adv-count-users">0</span>
+                    </button>
+                    <button class="adv-search-tab border-b-2 border-transparent pb-2.5 text-sm font-semibold text-slate-500 hover:text-slate-700 flex items-center space-x-1.5 focus:outline-none" data-tab="groups">
+                        <span>Groups</span>
+                        <span class="px-1.5 py-0.5 text-[10px] bg-slate-100 text-slate-600 rounded-full font-bold hidden" id="adv-count-groups">0</span>
+                    </button>
+                </div>
+
+                <!-- Results list -->
+                <div id="adv-search-results" class="space-y-3 min-h-[150px]">
+                    <div class="text-center py-10 text-slate-400 text-sm">Enter a search query above to begin.</div>
+                </div>
+            </div>
+
+            <!-- Modal Footer (Pagination for Messages) -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between flex-shrink-0 hidden" id="adv-search-pagination">
+                <span class="text-xs text-slate-500" id="adv-pagination-info">Showing page 1 of 1</span>
+                <div class="flex items-center space-x-2">
+                    <button type="button" id="adv-prev-page-btn" class="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors" disabled>Previous</button>
+                    <button type="button" id="adv-next-page-btn" class="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors" disabled>Next</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tasks Modal -->
+    <div id="tasks-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm hidden">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl border border-slate-100 overflow-hidden transform transition-all duration-300 scale-95 opacity-0 flex flex-col max-h-[90vh]" id="tasks-modal-content">
+            <!-- Modal Header -->
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+                <div class="flex items-center space-x-2">
+                    <svg class="w-5.5 h-5.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                    </svg>
+                    <h3 class="text-base font-bold text-slate-800" id="tasks-modal-title">Tasks</h3>
+                </div>
+                <button id="close-tasks-modal" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Tasks List View -->
+            <div id="tasks-list-view" class="flex-1 flex flex-col overflow-hidden">
+                <!-- Toolbar -->
+                <div class="p-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+                    <div class="flex items-center space-x-1.5 sm:space-x-2">
+                        <button type="button" class="task-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white shadow-sm" data-filter="all">All</button>
+                        <button type="button" class="task-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50" data-filter="pending">Pending</button>
+                        <button type="button" class="task-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50" data-filter="in_progress">In Progress</button>
+                        <button type="button" class="task-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50" data-filter="completed">Completed</button>
+                    </div>
+                    <button type="button" id="task-add-new-btn" class="px-3 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-all hover:shadow-indigo-100 flex items-center space-x-1.5 whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        <span>Add Task</span>
+                    </button>
+                </div>
+
+                <!-- Tasks List Scroll Area -->
+                <div id="tasks-list-container" class="flex-1 overflow-y-auto p-5 space-y-3.5 bg-slate-50/50">
+                    <!-- Tasks items will be rendered here dynamically -->
+                </div>
+            </div>
+
+            <!-- Task Form View (Hidden by default) -->
+            <form id="task-form-view" class="flex-1 flex flex-col overflow-hidden hidden" novalidate>
+                <input type="hidden" id="task-form-id">
+                <input type="hidden" id="task-form-message-id">
+                <div class="flex-1 overflow-y-auto p-5 space-y-4">
+                    <!-- Title -->
+                    <div class="space-y-1.5">
+                        <label for="task-title" class="text-xs font-bold text-slate-700 uppercase tracking-wider">Task Title *</label>
+                        <input type="text" id="task-title" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400" placeholder="e.g. Deploy project">
+                        <span class="text-[10px] text-red-500 hidden" id="task-title-error">Title is required.</span>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="space-y-1.5">
+                        <label for="task-description" class="text-xs font-bold text-slate-700 uppercase tracking-wider">Description</label>
+                        <textarea id="task-description" rows="3" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400" placeholder="Add description details..."></textarea>
+                    </div>
+
+                    <!-- Row: Assignee & Deadline -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <label for="task-assignee" class="text-xs font-bold text-slate-700 uppercase tracking-wider">Assign Member</label>
+                            <select id="task-assignee" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 transition-all">
+                                <option value="">Unassigned</option>
+                                <!-- Populated dynamically -->
+                            </select>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="task-deadline" class="text-xs font-bold text-slate-700 uppercase tracking-wider">Deadline</label>
+                            <input type="date" id="task-deadline" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 transition-all">
+                        </div>
+                    </div>
+
+                    <!-- Row: Priority & Status -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <label for="task-priority" class="text-xs font-bold text-slate-700 uppercase tracking-wider">Priority</label>
+                            <select id="task-priority" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 transition-all">
+                                <option value="low">Low</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="high">High</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="task-status" class="text-xs font-bold text-slate-700 uppercase tracking-wider">Status</label>
+                            <select id="task-status" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 transition-all">
+                                <option value="pending" selected>Pending</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="completed">Completed</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form Footer -->
+                <div class="p-4 border-t border-slate-100 flex items-center justify-between flex-shrink-0 bg-slate-50">
+                    <button type="button" id="task-form-delete-btn" class="px-4 py-2 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 active:scale-95 rounded-xl transition-all hidden">
+                        Delete Task
+                    </button>
+                    <div class="flex items-center space-x-2 ml-auto">
+                        <button type="button" id="task-form-cancel-btn" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 bg-white border border-slate-200 rounded-xl active:scale-95 transition-all">
+                            Cancel
+                        </button>
+                        <button type="submit" id="task-form-submit-btn" class="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl active:scale-95 transition-all shadow-sm">
+                            Save Task
+                        </button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -329,6 +646,81 @@
         </div>
     </div>
 
+    <!-- Create Poll Modal -->
+    <div id="create-poll-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm hidden">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-100 overflow-hidden transform transition-all duration-300 scale-95 opacity-0 flex flex-col max-h-[90vh]" id="create-poll-modal-content">
+            <!-- Header -->
+            <div class="p-6 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+                <div class="flex items-center space-x-2">
+                    <svg class="w-5.5 h-5.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    <h3 class="text-base font-bold text-slate-800">Create Poll</h3>
+                </div>
+                <button id="close-create-poll-modal" type="button" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Body -->
+            <form id="create-poll-form" class="flex flex-col flex-1 overflow-hidden">
+                @csrf
+                <div class="flex-1 overflow-y-auto p-6 space-y-4">
+                    <!-- Question -->
+                    <div class="space-y-1.5">
+                        <label for="poll-question-input" class="text-xs font-bold text-slate-700 uppercase tracking-wider block">Question *</label>
+                        <input type="text" id="poll-question-input" name="question" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400" placeholder="e.g. Which deployment time is better?">
+                    </div>
+
+                    <!-- Options -->
+                    <div class="space-y-2">
+                        <label class="text-xs font-bold text-slate-700 uppercase tracking-wider block">Options *</label>
+                        <div id="poll-options-container" class="space-y-2">
+                            <div class="flex items-center space-x-2 option-input-wrapper">
+                                <input type="text" name="options[]" required class="flex-1 px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400" placeholder="Option 1">
+                                <div class="w-8 h-8 flex-shrink-0"></div>
+                            </div>
+                            <div class="flex items-center space-x-2 option-input-wrapper">
+                                <input type="text" name="options[]" required class="flex-1 px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400" placeholder="Option 2">
+                                <div class="w-8 h-8 flex-shrink-0"></div>
+                            </div>
+                        </div>
+                        <button type="button" id="add-poll-option-btn" class="mt-1.5 px-3 py-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-all flex items-center space-x-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            <span>Add Option</span>
+                        </button>
+                    </div>
+
+                    <!-- Expiration DateTime -->
+                    <div class="space-y-1.5">
+                        <label for="poll-expires-at-input" class="text-xs font-bold text-slate-700 uppercase tracking-wider block">Expiration Date & Time (Optional)</label>
+                        <input type="datetime-local" id="poll-expires-at-input" name="expires_at" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-slate-700">
+                    </div>
+
+                    <!-- Anonymous Toggle -->
+                    <div class="flex items-center space-x-3 py-1">
+                        <input type="checkbox" id="poll-is-anonymous-input" name="is_anonymous" value="1" class="w-4.5 h-4.5 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 transition-colors">
+                        <label for="poll-is-anonymous-input" class="text-xs font-bold text-slate-700 uppercase tracking-wider cursor-pointer select-none">Anonymous Voting</label>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="p-4 border-t border-slate-100 flex items-center justify-end space-x-2 flex-shrink-0 bg-slate-50">
+                    <button type="button" id="cancel-create-poll-btn" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 bg-white border border-slate-200 rounded-xl active:scale-95 transition-all">
+                        Cancel
+                    </button>
+                    <button type="submit" id="submit-create-poll-btn" class="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl active:scale-95 transition-all shadow-sm">
+                        Create Poll
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script id="unread-messages-data" type="application/json">
         @json($unreadMessages ?? [])
     </script>
@@ -350,6 +742,16 @@
             const closeCreateGroupModal = document.getElementById('close-create-group-modal');
             const cancelCreateGroup = document.getElementById('cancel-create-group');
             const createGroupForm = document.getElementById('create-group-form');
+
+            // Poll Modal elements
+            const createPollBtn = document.getElementById('create-poll-btn');
+            const createPollModal = document.getElementById('create-poll-modal');
+            const createPollModalContent = document.getElementById('create-poll-modal-content');
+            const closeCreatePollModalBtn = document.getElementById('close-create-poll-modal');
+            const cancelCreatePollBtn = document.getElementById('cancel-create-poll-btn');
+            const createPollForm = document.getElementById('create-poll-form');
+            const addPollOptionBtn = document.getElementById('add-poll-option-btn');
+            const pollOptionsContainer = document.getElementById('poll-options-container');
 
             // Open modal
             const openModalAction = () => {
@@ -534,15 +936,26 @@
                                     const leftDiv = document.createElement('div');
                                     leftDiv.className = 'flex items-center space-x-2.5';
                                     
+                                    const avatarWrapper = document.createElement('div');
+                                    avatarWrapper.className = 'relative';
+
                                     const avatar = document.createElement('img');
                                     avatar.className = 'w-8 h-8 rounded-full object-cover ring-1 ring-slate-100';
                                     avatar.src = member.avatar_url;
+                                    avatarWrapper.appendChild(avatar);
+
+                                    // Add online indicator dot
+                                    const isOnline = (member.id === myId || onlineUsers.has(member.id) || member.is_online);
+                                    const statusDot = document.createElement('span');
+                                    statusDot.id = `group-member-dot-${member.id}`;
+                                    statusDot.className = `absolute bottom-0 right-0 block h-2.5 w-2.5 rounded-full ring-2 ring-white ${isOnline ? 'bg-emerald-500' : 'bg-gray-400'}`;
+                                    avatarWrapper.appendChild(statusDot);
                                     
                                     const nameSpan = document.createElement('span');
                                     nameSpan.className = 'text-xs font-semibold text-slate-700';
                                     nameSpan.innerText = member.name;
 
-                                    leftDiv.appendChild(avatar);
+                                    leftDiv.appendChild(avatarWrapper);
                                     leftDiv.appendChild(nameSpan);
 
                                     const rightDiv = document.createElement('div');
@@ -676,7 +1089,65 @@
                 };
             }
 
+            function escapeHtml(text) {
+                return text
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
+            }
+
+            function createTempMessageHtml(tempId, messageText, fileName = null) {
+                const now = new Date();
+                let hours = now.getHours();
+                const minutes = now.getMinutes().toString().padStart(2, '0');
+                const ampm = hours >= 12 ? 'PM' : 'AM';
+                hours = hours % 12;
+                hours = hours ? hours : 12;
+                const formattedTime = `${hours}:${minutes} ${ampm}`;
+
+                let attachmentHtml = '';
+                if (fileName) {
+                    attachmentHtml = `
+                        <div class="mb-2 p-2 rounded-lg bg-black/5 flex items-center space-x-2 border border-black/10">
+                            <div class="p-2 rounded bg-indigo-500/10 text-indigo-200">
+                                <svg class="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                </svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-xs font-semibold truncate text-white">${fileName}</p>
+                                <p class="text-[10px] text-indigo-200">Uploading...</p>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="flex justify-end mb-4 message-bubble-container opacity-70" data-message-id="${tempId}">
+                        <div class="max-w-[85%] sm:max-w-[70%] md:max-w-[60%] flex flex-col">
+                            <div class="flex flex-row-reverse items-center group">
+                                <div class="px-4 py-2 rounded-2xl shadow-sm relative bubble-content-wrapper bg-indigo-600 text-white rounded-tr-none">
+                                    ${attachmentHtml}
+                                    ${messageText ? `<p class="text-sm break-words whitespace-pre-wrap leading-relaxed message-text-content">${escapeHtml(messageText)}</p>` : ''}
+                                    <div class="flex items-center justify-end space-x-1 mt-1 text-[10px] text-indigo-200">
+                                        <span>${formattedTime}</span>
+                                        <span class="message-seen-status-container inline-flex items-center" data-message-id="${tempId}">
+                                            <svg class="w-3.5 h-3.5 text-indigo-300 inline-block animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                            </svg>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
             const myId = {{ auth()->id() }};
+            const activeTypers = {};
             const searchInput = document.getElementById('search-input');
             const contactsList = document.getElementById('contacts-list');
             const chatPanel = document.getElementById('chat-panel');
@@ -1250,6 +1721,20 @@
                         return;
                     }
 
+                    const convertTaskBtn = e.target.closest('.convert-to-task-btn');
+                    if (convertTaskBtn) {
+                        const dropdown = convertTaskBtn.closest('.msg-options-dropdown');
+                        dropdown.classList.add('hidden');
+                        
+                        const container = convertTaskBtn.closest('.message-bubble-container');
+                        const messageId = container.dataset.messageId;
+                        const textContent = container.querySelector('.message-text-content');
+                        const messageText = textContent ? textContent.innerText.trim() : '';
+                        
+                        convertMessageToTask(messageId, messageText);
+                        return;
+                    }
+
                     const deleteBtn = e.target.closest('.delete-msg-btn');
                     if (deleteBtn) {
                         const dropdown = deleteBtn.closest('.msg-options-dropdown');
@@ -1410,6 +1895,18 @@
                         console.error('Presence channel joining error:', error);
                     });
 
+                // Listen to presence status updates
+                window.Echo.private('presence.status')
+                    .listen('UserPresenceChanged', (e) => {
+                        if (e.is_online) {
+                            onlineUsers.add(e.user_id);
+                            updateStatusIndicator(e.user_id, true);
+                        } else {
+                            onlineUsers.delete(e.user_id);
+                            updateStatusIndicator(e.user_id, false);
+                        }
+                    });
+
                 // Listen on user's private channel
                 window.Echo.private(`chat.user.${myId}`)
                     .listen('MessageSent', (e) => {
@@ -1477,7 +1974,84 @@
 
                             // Parse attachment type
                             let attachmentHtml = '';
-                            if (e.attachment) {
+                            if (e.attachment_relation) {
+                                const rel = e.attachment_relation;
+                                const ext = rel.file_name.split('.').pop().toLowerCase();
+                                const isAudio = rel.file_type.includes('audio');
+                                const isVideo = rel.file_type.includes('video');
+                                const isImage = rel.file_type.includes('image');
+                                
+                                if (isAudio) {
+                                    attachmentHtml = `
+                                        <div class="my-1.5 p-2.5 rounded-xl flex items-center space-x-3 bg-slate-50 border border-slate-100 min-w-[240px] md:min-w-[280px]">
+                                            <button type="button" class="play-audio-btn w-9 h-9 rounded-full flex items-center justify-center bg-indigo-500 hover:bg-indigo-600 text-white transition-colors focus:outline-none" data-src="${rel.url}">
+                                                <svg class="w-4.5 h-4.5 play-icon" fill="currentColor" viewBox="0 0 24 24">
+                                                    <path d="M8 5v14l11-7z"/>
+                                                </svg>
+                                                <svg class="w-4.5 h-4.5 pause-icon hidden" fill="currentColor" viewBox="0 0 24 24">
+                                                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                                                </svg>
+                                            </button>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="audio-progress-bar h-1 bg-current opacity-25 rounded-full overflow-hidden cursor-pointer relative">
+                                                    <div class="audio-progress-fill h-full bg-current w-0 transition-all duration-75"></div>
+                                                </div>
+                                                <div class="flex items-center justify-between mt-1 text-[9px] text-slate-500">
+                                                    <span class="audio-current-time">0:00</span>
+                                                    <span class="audio-duration">0:00</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <audio class="hidden-audio-element hidden" src="${rel.url}" preload="metadata"></audio>
+                                    `;
+                                } else if (isImage) {
+                                    attachmentHtml = `
+                                        <div class="my-1.5 overflow-hidden rounded-xl border border-black/10 max-w-[200px] sm:max-w-[240px] cursor-zoom-in group-img-preview relative bg-slate-900/5">
+                                            <img src="${rel.url}" 
+                                                 alt="Image attachment" 
+                                                 class="w-full h-auto object-cover max-h-[180px] hover:scale-105 transition-transform duration-200 image-lightbox-trigger"
+                                                 data-src="${rel.url}" />
+                                            <div class="absolute inset-0 bg-black/0 transition-colors duration-150 flex items-center justify-center pointer-events-none img-preview-overlay">
+                                                <svg class="w-8 h-8 text-white opacity-0 transition-opacity duration-150 img-preview-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"></path>
+                                                </svg>
+                                            </div>
+                                        </div>
+                                    `;
+                                } else if (isVideo) {
+                                    attachmentHtml = `
+                                        <div class="my-1.5 overflow-hidden rounded-xl border border-black/10 max-w-[280px] sm:max-w-[320px] relative bg-black/5">
+                                            <video src="${rel.url}" controls preload="metadata" class="w-full h-auto max-h-[240px] rounded-xl focus:outline-none"></video>
+                                        </div>
+                                    `;
+                                } else {
+                                    let iconSvg = '';
+                                    if (ext === 'pdf') {
+                                        iconSvg = `<svg class="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>`;
+                                    } else if (['doc', 'docx'].includes(ext)) {
+                                        iconSvg = `<svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>`;
+                                    } else if (['zip', 'rar', '7z'].includes(ext)) {
+                                        iconSvg = `<svg class="w-6 h-6 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg>`;
+                                    } else {
+                                        iconSvg = `<svg class="w-6 h-6 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>`;
+                                    }
+                                    const formattedSize = rel.file_size ? (rel.file_size / 1024).toFixed(1) + ' KB' : 'Click to download';
+                                    attachmentHtml = `
+                                        <div class="mb-2 p-2.5 rounded-xl bg-black/5 flex items-center space-x-3 border border-black/10 min-w-[200px] max-w-[280px]">
+                                            <div class="p-2 rounded-lg bg-white/20 text-current flex-shrink-0">
+                                                ${iconSvg}
+                                            </div>
+                                            <div class="flex-1 min-w-0">
+                                                <p class="text-xs font-semibold truncate text-gray-900" title="${rel.file_name}">${rel.file_name}</p>
+                                                <p class="text-[9px] text-gray-500">${formattedSize}</p>
+                                            </div>
+                                            <a href="${rel.url}" download="${rel.file_name}" target="_blank" class="p-1.5 rounded-full hover:bg-black/10 text-current transition-colors">
+                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                            </a>
+                                        </div>
+                                    `;
+                                }
+                            } else if (e.attachment) {
                                 const ext = e.attachment.split('.').pop().toLowerCase();
                                 const isAudio = ['webm', 'mp3', 'wav', 'ogg', 'm4a', 'mp4'].includes(ext);
                                 if (isAudio) {
@@ -1574,10 +2148,34 @@
                         }
                     })
                     .listen('UserTyping', (e) => {
-                        if (!isActiveGroup && activeContactId === e.sender_id) {
-                            if (e.is_typing) {
+                        const key = e.group_id ? `group-${e.group_id}` : `user-${e.sender_id}`;
+                        if (!activeTypers[key]) {
+                            activeTypers[key] = new Set();
+                        }
+
+                        if (e.is_typing) {
+                            activeTypers[key].add(e.sender_name);
+                        } else {
+                            activeTypers[key].delete(e.sender_name);
+                        }
+
+                        // Update UI if it matches active chat
+                        const currentKey = isActiveGroup ? `group-${activeContactId}` : `user-${activeContactId}`;
+                        if (key === currentKey) {
+                            const typers = Array.from(activeTypers[key]);
+                            if (typers.length > 0) {
                                 typingIndicator.classList.remove('hidden');
-                                typingIndicator.firstElementChild.innerText = 'Typing...';
+                                if (isActiveGroup) {
+                                    if (typers.length === 1) {
+                                        typingIndicator.firstElementChild.innerText = `${typers[0]} is typing...`;
+                                    } else if (typers.length === 2) {
+                                        typingIndicator.firstElementChild.innerText = `${typers[0]} and ${typers[1]} are typing...`;
+                                    } else {
+                                        typingIndicator.firstElementChild.innerText = 'Multiple people are typing...';
+                                    }
+                                } else {
+                                    typingIndicator.firstElementChild.innerText = 'Typing...';
+                                }
                                 scrollToBottom();
                             } else {
                                 typingIndicator.classList.add('hidden');
@@ -1642,6 +2240,12 @@
                                 }
                             })
                             .catch(err => console.error('Error fetching reactions:', err));
+                    })
+                    .listen('TaskUpdated', (e) => {
+                        handleIncomingTaskUpdate(e);
+                    })
+                    .listen('PollUpdated', (e) => {
+                        updatePollUI(e.poll);
                     });
             }
 
@@ -1673,6 +2277,19 @@
                         dot.classList.add('bg-gray-400');
                     }
                 }
+
+                // Group member modal dot
+                const memberDot = document.getElementById(`group-member-dot-${userId}`);
+                if (memberDot) {
+                    if (isOnline) {
+                        memberDot.classList.remove('bg-gray-400');
+                        memberDot.classList.add('bg-emerald-500');
+                    } else {
+                        memberDot.classList.remove('bg-emerald-500');
+                        memberDot.classList.add('bg-gray-400');
+                    }
+                }
+
                 // If it's the current header contact
                 if (activeContactId === userId) {
                     const headerDot = document.getElementById('header-status-dot');
@@ -1681,11 +2298,11 @@
                         if (isOnline) {
                             headerDot.classList.remove('bg-gray-400');
                             headerDot.classList.add('bg-emerald-500');
-                            if (headerText) headerText.innerText = 'Online';
+                            if (headerText) headerText.innerText = 'Active now';
                         } else {
                             headerDot.classList.remove('bg-emerald-500');
                             headerDot.classList.add('bg-gray-400');
-                            if (headerText) headerText.innerText = 'Offline';
+                            if (headerText) headerText.innerText = 'Last seen just now';
                         }
                     }
                 }
@@ -1737,6 +2354,26 @@
                 activeContactId = parseInt(id);
                 isActiveGroup = isGroup;
                 const typeKey = isGroup ? 'group' : 'user';
+
+                // Update typing indicator for the newly opened chat based on activeTypers
+                const currentKey = isGroup ? `group-${id}` : `user-${id}`;
+                const typers = activeTypers[currentKey] ? Array.from(activeTypers[currentKey]) : [];
+                if (typers.length > 0) {
+                    typingIndicator.classList.remove('hidden');
+                    if (isGroup) {
+                        if (typers.length === 1) {
+                            typingIndicator.firstElementChild.innerText = `${typers[0]} is typing...`;
+                        } else if (typers.length === 2) {
+                            typingIndicator.firstElementChild.innerText = `${typers[0]} and ${typers[1]} are typing...`;
+                        } else {
+                            typingIndicator.firstElementChild.innerText = 'Multiple people are typing...';
+                        }
+                    } else {
+                        typingIndicator.firstElementChild.innerText = 'Typing...';
+                    }
+                } else {
+                    typingIndicator.classList.add('hidden');
+                }
                 
                 // Highlight active list item
                 document.querySelectorAll('.contact-item').forEach(el => {
@@ -1758,6 +2395,12 @@
                 chatEmptyState.classList.add('hidden');
                 chatActiveView.classList.remove('hidden');
 
+                // Toggle Poll trigger button visibility
+                const pollBtnContainer = document.getElementById('create-poll-btn-container');
+                if (pollBtnContainer) {
+                    pollBtnContainer.style.display = isGroup ? 'block' : 'none';
+                }
+
                 // Responsive layout logic: on mobile, hide sidebar panel, show chat panel
                 if (window.innerWidth < 1024) {
                     sidebarPanel.classList.add('hidden');
@@ -1766,7 +2409,7 @@
 
                 // Load history via AJAX
                 const fetchUrl = isGroup ? `/chat/group/${id}` : `/chat/${id}`;
-                fetch(fetchUrl)
+                return fetch(fetchUrl)
                     .then(res => res.json())
                     .then(data => {
                         if (data.success) {
@@ -1868,8 +2511,14 @@
 
                                     activeContactId = null;
                                     isActiveGroup = false;
+
+                                    const pollBtnContainer = document.getElementById('create-poll-btn-container');
+                                    if (pollBtnContainer) {
+                                        pollBtnContainer.style.display = 'none';
+                                    }
                                 });
                             }
+                            return data;
                         }
                     })
                     .catch(err => console.error('Error opening chat:', err));
@@ -1878,40 +2527,136 @@
             bindContactClicks();
 
             // Attachment inputs handling
-            attachmentBtn.addEventListener('click', () => attachmentInput.click());
+            attachmentBtn.addEventListener('click', () => {
+                const attachmentIdInput = document.getElementById('attachment-id-input');
+                if (attachmentIdInput && attachmentIdInput.value !== '') {
+                    alert('You can only attach one file per message. Please remove the current file first.');
+                    return;
+                }
+                attachmentInput.click();
+            });
+
+            const uploadProgressContainer = document.getElementById('upload-progress-container');
+            const uploadFileName = document.getElementById('upload-file-name');
+            const uploadPercentage = document.getElementById('upload-percentage');
+            const uploadProgressBar = document.getElementById('upload-progress-bar');
+            const attachmentIdInput = document.getElementById('attachment-id-input');
+            const filePreviewThumbnail = document.getElementById('file-preview-thumbnail');
 
             attachmentInput.addEventListener('change', function() {
                 if (this.files && this.files[0]) {
                     const file = this.files[0];
                     const extension = file.name.split('.').pop().toLowerCase();
-                    const allowedExtensions = ['jpg', 'png', 'pdf', 'webm', 'mp3', 'wav', 'ogg', 'm4a', 'mp4'];
+                    const allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'doc', 'docx', 'zip', 'mp4', 'webm', 'mov', 'avi', 'mkv'];
                     
                     if (!allowedExtensions.includes(extension)) {
-                        alert('Only JPG, PNG, PDF, and audio/video files are allowed.');
+                        alert('Allowed file types: Images, PDFs, DOCX, ZIPs, and Videos.');
                         this.value = '';
                         return;
                     }
 
-                    if (file.size > 5 * 1024 * 1024) { // 5MB
-                        alert('Maximum file size allowed is 5MB.');
+                    if (file.size > 20 * 1024 * 1024) { // 20MB
+                        alert('Maximum file size allowed is 20MB.');
                         this.value = '';
                         return;
                     }
 
-                    // Show badge
-                    fileName.innerText = file.name;
-                    fileBadge.classList.remove('hidden');
+                    // Start AJAX upload
+                    const formData = new FormData();
+                    formData.append('file', file);
+
+                    // Show progress bar
+                    uploadFileName.innerText = `Uploading ${file.name}...`;
+                    uploadPercentage.innerText = '0%';
+                    uploadProgressBar.style.width = '0%';
+                    uploadProgressContainer.classList.remove('hidden');
+                    attachmentBtn.disabled = true;
+
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', '/chat/attachments/upload', true);
+                    xhr.setRequestHeader('X-CSRF-TOKEN', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+
+                    xhr.upload.addEventListener('progress', function(e) {
+                        if (e.lengthComputable) {
+                            const percent = Math.round((e.loaded / e.total) * 100);
+                            uploadPercentage.innerText = `${percent}%`;
+                            uploadProgressBar.style.width = `${percent}%`;
+                        }
+                    });
+
+                    xhr.onreadystatechange = function() {
+                        if (xhr.readyState === XMLHttpRequest.DONE) {
+                            uploadProgressContainer.classList.add('hidden');
+                            attachmentBtn.disabled = false;
+                            
+                            if (xhr.status === 200) {
+                                try {
+                                    const response = JSON.parse(xhr.responseText);
+                                    if (response.success && response.attachment) {
+                                        const attachment = response.attachment;
+                                        
+                                        // Save attachment ID
+                                        attachmentIdInput.value = attachment.id;
+                                        
+                                        // Display name and badge
+                                        fileName.innerText = attachment.file_name;
+                                        fileBadge.classList.remove('hidden');
+
+                                        // Render thumbnail/icon preview
+                                        filePreviewThumbnail.innerHTML = '';
+                                        filePreviewThumbnail.classList.remove('hidden');
+                                        if (attachment.file_type.startsWith('image/')) {
+                                            const img = document.createElement('img');
+                                            img.src = attachment.url;
+                                            img.className = 'w-full h-full object-cover';
+                                            filePreviewThumbnail.appendChild(img);
+                                        } else {
+                                            let iconHtml = '';
+                                            const ext = attachment.file_name.split('.').pop().toLowerCase();
+                                            if (ext === 'pdf') {
+                                                iconHtml = `<svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>`;
+                                            } else if (['doc', 'docx'].includes(ext)) {
+                                                iconHtml = `<svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>`;
+                                            } else if (['zip', 'rar', '7z'].includes(ext)) {
+                                                iconHtml = `<svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg>`;
+                                            } else {
+                                                iconHtml = `<svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>`;
+                                            }
+                                            filePreviewThumbnail.innerHTML = iconHtml;
+                                        }
+
+                                        // Clear file input value to avoid sending double files
+                                        attachmentInput.value = '';
+                                    } else {
+                                        alert('Upload failed. Please try again.');
+                                        attachmentInput.value = '';
+                                    }
+                                } catch (e) {
+                                    alert('Failed to parse upload response.');
+                                    attachmentInput.value = '';
+                                }
+                            } else {
+                                alert('Upload failed: ' + xhr.statusText);
+                                attachmentInput.value = '';
+                            }
+                        }
+                    };
+
+                    xhr.send(formData);
                 }
             });
 
             removeFileBtn.addEventListener('click', function() {
                 attachmentInput.value = '';
+                attachmentIdInput.value = '';
                 fileBadge.classList.add('hidden');
+                filePreviewThumbnail.innerHTML = '';
+                filePreviewThumbnail.classList.add('hidden');
             });
 
             // Sending Typing state broadcast
             messageInput.addEventListener('input', function() {
-                if (!activeContactId || isActiveGroup) return;
+                if (!activeContactId) return;
 
                 if (!isTypingState) {
                     isTypingState = true;
@@ -1925,17 +2670,16 @@
                 }, 2000); // Typing disappears after 2 seconds
             });
 
-            // Prevent typing broadcast for group chats to keep traffic minimal
             function sendTypingBroadcast(isTyping) {
-                if (isActiveGroup) return;
-                fetch(`/chat/${activeContactId}/typing`, {
+                const url = isActiveGroup ? `/chat/group/${activeContactId}/typing` : `/chat/${activeContactId}/typing`;
+                fetch(url, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                     },
                     body: JSON.stringify({ is_typing: isTyping })
-                });
+                }).catch(err => console.error('Error broadcasting typing:', err));
             }
 
             // Submit message form
@@ -1944,7 +2688,8 @@
                 if (!activeContactId) return;
 
                 const textVal = messageInput.value.trim();
-                const hasFile = attachmentInput.files.length > 0;
+                const attachmentIdInput = document.getElementById('attachment-id-input');
+                const hasFile = attachmentInput.files.length > 0 || (attachmentIdInput && attachmentIdInput.value !== '');
 
                 if (!textVal && !hasFile) return;
 
@@ -1957,6 +2702,40 @@
 
                 const sendUrl = isActiveGroup ? `/chat/group/${activeContactId}/send` : `/chat/${activeContactId}/send`;
                 const typeKey = isActiveGroup ? 'group' : 'user';
+
+                // Optimistic UI update: Append temporary message in "sending" state
+                const tempId = 'temp-' + Date.now();
+                const chatInner = document.getElementById('chat-messages-inner');
+                const emptyPlaceholder = document.getElementById('empty-messages-placeholder');
+                
+                if (emptyPlaceholder) {
+                    emptyPlaceholder.remove();
+                }
+
+                const fileName = hasFile ? (attachmentInput.files.length > 0 ? attachmentInput.files[0].name : document.getElementById('file-name').innerText) : null;
+                const tempHtml = createTempMessageHtml(tempId, textVal, fileName);
+                
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = tempHtml;
+                chatInner.appendChild(tempDiv.firstElementChild);
+                
+                scrollToBottom();
+
+                // Clear inputs immediately
+                messageInput.value = '';
+                attachmentInput.value = '';
+                if (attachmentIdInput) attachmentIdInput.value = '';
+                fileBadge.classList.add('hidden');
+                if (filePreviewThumbnail) {
+                    filePreviewThumbnail.innerHTML = '';
+                    filePreviewThumbnail.classList.add('hidden');
+                }
+
+                // Cancel typing timer state immediately
+                if (!isActiveGroup) {
+                    isTypingState = false;
+                    sendTypingBroadcast(false);
+                }
 
                 fetch(sendUrl, {
                     method: 'POST',
@@ -1971,31 +2750,18 @@
                     sendBtn.classList.remove('opacity-50');
 
                     if (data.success) {
-                        // Append message
-                        const chatInner = document.getElementById('chat-messages-inner');
-                        
-                        const emptyPlaceholder = document.getElementById('empty-messages-placeholder');
-                        if (emptyPlaceholder) {
-                            emptyPlaceholder.remove();
+                        // Find the temp element and replace it with real HTML
+                        const tempEl = document.querySelector(`[data-message-id="${tempId}"]`);
+                        if (tempEl) {
+                            tempEl.outerHTML = data.message_html;
+                        } else {
+                            const tempDiv2 = document.createElement('div');
+                            tempDiv2.innerHTML = data.message_html;
+                            chatInner.appendChild(tempDiv2.firstElementChild);
                         }
-
-                        const tempDiv = document.createElement('div');
-                        tempDiv.innerHTML = data.message_html;
-                        chatInner.appendChild(tempDiv.firstElementChild);
-
-                        // Clear inputs
-                        messageInput.value = '';
-                        attachmentInput.value = '';
-                        fileBadge.classList.add('hidden');
 
                         scrollToBottom();
                         initAudioPlayers();
-
-                        // Cancel typing timer state immediately
-                        if (!isActiveGroup) {
-                            isTypingState = false;
-                            sendTypingBroadcast(false);
-                        }
                         
                         // Update sidebar preview
                         const lastMsgPreview = document.getElementById(`last-msg-${typeKey}-${activeContactId}`);
@@ -2019,6 +2785,19 @@
                             contactsList.prepend(contactRow);
                         }
                     } else {
+                        // Highlight temp element as failed
+                        const tempEl = document.querySelector(`[data-message-id="${tempId}"]`);
+                        if (tempEl) {
+                            tempEl.classList.remove('opacity-70');
+                            const statusContainer = tempEl.querySelector('.message-seen-status-container');
+                            if (statusContainer) {
+                                statusContainer.innerHTML = `
+                                    <svg class="w-3.5 h-3.5 text-rose-500 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Failed to send">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                                    </svg>
+                                `;
+                            }
+                        }
                         alert('Validation Error: ' + JSON.stringify(data.errors));
                     }
                 })
@@ -2026,8 +2805,1293 @@
                     sendBtn.disabled = false;
                     sendBtn.classList.remove('opacity-50');
                     console.error('Error sending message:', err);
+                    
+                    // Highlight temp element as failed
+                    const tempEl = document.querySelector(`[data-message-id="${tempId}"]`);
+                    if (tempEl) {
+                        tempEl.classList.remove('opacity-70');
+                        const statusContainer = tempEl.querySelector('.message-seen-status-container');
+                        if (statusContainer) {
+                            statusContainer.innerHTML = `
+                                <svg class="w-3.5 h-3.5 text-rose-500 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Failed to send (Network Error)">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                                </svg>
+                            `;
+                        }
+                    }
                 });
             });
+
+            // Advanced Search Modal Toggle
+            const openAdvSearchBtn = document.getElementById('open-advanced-search-btn');
+            const advSearchModal = document.getElementById('advanced-search-modal');
+            const advSearchModalContent = document.getElementById('advanced-search-modal-content');
+            const closeAdvSearchModal = document.getElementById('close-advanced-search-modal');
+            const advSearchForm = document.getElementById('advanced-search-form');
+            
+            const advSearchQuery = document.getElementById('adv-search-query');
+            const advSearchSender = document.getElementById('adv-search-sender');
+            const advSearchConversation = document.getElementById('adv-search-conversation');
+            const advSearchStartDate = document.getElementById('adv-search-start-date');
+            const advSearchEndDate = document.getElementById('adv-search-end-date');
+            const clearSearchFilters = document.getElementById('clear-search-filters');
+            
+            const advSearchTabs = document.querySelectorAll('.adv-search-tab');
+            const advSearchResults = document.getElementById('adv-search-results');
+            
+            const advSearchPagination = document.getElementById('adv-search-pagination');
+            const advPaginationInfo = document.getElementById('adv-pagination-info');
+            const advPrevPageBtn = document.getElementById('adv-prev-page-btn');
+            const advNextPageBtn = document.getElementById('adv-next-page-btn');
+            
+            const advCountMessages = document.getElementById('adv-count-messages');
+            const advCountUsers = document.getElementById('adv-count-users');
+            const advCountGroups = document.getElementById('adv-count-groups');
+
+            let searchTab = 'messages';
+            let searchPage = 1;
+            let searchLastPage = 1;
+            let currentSearchData = null;
+
+            const openSearchModal = () => {
+                if (!advSearchModal) return;
+                advSearchModal.classList.remove('hidden');
+                setTimeout(() => {
+                    advSearchModalContent.classList.remove('scale-95', 'opacity-0');
+                    advSearchModalContent.classList.add('scale-100', 'opacity-100');
+                    advSearchQuery.focus();
+                }, 50);
+            };
+
+            const closeSearchModal = () => {
+                if (!advSearchModal) return;
+                advSearchModalContent.classList.remove('scale-100', 'opacity-100');
+                advSearchModalContent.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    advSearchModal.classList.add('hidden');
+                }, 300);
+            };
+
+            if (openAdvSearchBtn) {
+                openAdvSearchBtn.addEventListener('click', openSearchModal);
+            }
+            if (closeAdvSearchModal) {
+                closeAdvSearchModal.addEventListener('click', closeSearchModal);
+            }
+            if (advSearchModal) {
+                advSearchModal.addEventListener('click', (e) => {
+                    if (e.target === advSearchModal) closeSearchModal();
+                });
+            }
+
+            // Keyboard Shortcut: Ctrl + Shift + F
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.shiftKey && (e.key === 'F' || e.key === 'f')) {
+                    e.preventDefault();
+                    openSearchModal();
+                }
+            });
+
+            // Clear filters listener
+            if (clearSearchFilters) {
+                clearSearchFilters.addEventListener('click', () => {
+                    advSearchSender.value = '';
+                    advSearchConversation.value = '';
+                    advSearchStartDate.value = '';
+                    advSearchEndDate.value = '';
+                });
+            }
+
+            // Tab Switching
+            advSearchTabs.forEach(tab => {
+                tab.addEventListener('click', function() {
+                    advSearchTabs.forEach(t => {
+                        t.classList.remove('border-indigo-600', 'text-indigo-600', 'font-bold');
+                        t.classList.add('border-transparent', 'text-slate-500', 'font-semibold');
+                    });
+                    this.classList.remove('border-transparent', 'text-slate-500', 'font-semibold');
+                    this.classList.add('border-indigo-600', 'text-indigo-600', 'font-bold');
+                    
+                    searchTab = this.getAttribute('data-tab');
+                    renderSearchResults();
+                });
+            });
+
+            // Trigger Search
+            if (advSearchForm) {
+                advSearchForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    searchPage = 1;
+                    performAdvancedSearch();
+                });
+            }
+
+            // Pagination Listeners
+            advPrevPageBtn.addEventListener('click', () => {
+                if (searchPage > 1) {
+                    searchPage--;
+                    performAdvancedSearch();
+                }
+            });
+            advNextPageBtn.addEventListener('click', () => {
+                if (searchPage < searchLastPage) {
+                    searchPage++;
+                    performAdvancedSearch();
+                }
+            });
+
+            function performAdvancedSearch() {
+                const queryVal = advSearchQuery.value.trim();
+                const senderVal = advSearchSender.value;
+                const conversationOption = advSearchConversation.options[advSearchConversation.selectedIndex];
+                const conversationVal = conversationOption.value;
+                const conversationType = conversationVal ? conversationOption.getAttribute('data-type') : '';
+                const startDateVal = advSearchStartDate.value;
+                const endDateVal = advSearchEndDate.value;
+
+                advSearchResults.innerHTML = `
+                    <div class="flex items-center justify-center py-10">
+                        <svg class="animate-spin h-6 w-6 text-indigo-600" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </div>
+                `;
+
+                let url = `/chat/search?query=${encodeURIComponent(queryVal)}&page=${searchPage}`;
+                if (senderVal) url += `&sender_id=${senderVal}`;
+                if (conversationVal) url += `&conversation_id=${conversationVal}&conversation_type=${conversationType}`;
+                if (startDateVal) url += `&start_date=${startDateVal}`;
+                if (endDateVal) url += `&end_date=${endDateVal}`;
+
+                fetch(url)
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            currentSearchData = data;
+                            searchLastPage = data.messages.last_page;
+                            
+                            // Update tab counts
+                            updateTabCounts(data);
+
+                            // Render selected tab
+                            renderSearchResults();
+                        } else {
+                            advSearchResults.innerHTML = `<div class="text-center py-10 text-rose-500 text-sm">Failed to retrieve search results.</div>`;
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Search error:', err);
+                        advSearchResults.innerHTML = `<div class="text-center py-10 text-rose-500 text-sm">A network error occurred.</div>`;
+                    });
+            }
+
+            function updateTabCounts(data) {
+                // Messages
+                if (data.messages && data.messages.total !== undefined) {
+                    advCountMessages.innerText = data.messages.total;
+                    advCountMessages.classList.remove('hidden');
+                } else {
+                    advCountMessages.classList.add('hidden');
+                }
+
+                // Users
+                if (data.users && data.users.length > 0) {
+                    advCountUsers.innerText = data.users.length;
+                    advCountUsers.classList.remove('hidden');
+                } else {
+                    advCountUsers.classList.add('hidden');
+                }
+
+                // Groups
+                if (data.groups && data.groups.length > 0) {
+                    advCountGroups.innerText = data.groups.length;
+                    advCountGroups.classList.remove('hidden');
+                } else {
+                    advCountGroups.classList.add('hidden');
+                }
+            }
+
+            function renderSearchResults() {
+                if (!currentSearchData) return;
+
+                advSearchResults.innerHTML = '';
+                advSearchPagination.classList.add('hidden');
+
+                const keyword = advSearchQuery.value.trim();
+
+                if (searchTab === 'messages') {
+                    const msgs = currentSearchData.messages.data;
+                    if (!msgs || msgs.length === 0) {
+                        advSearchResults.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">No messages matched your query.</div>`;
+                        return;
+                    }
+
+                    msgs.forEach(msg => {
+                        const div = document.createElement('div');
+                        div.className = 'p-3.5 border border-slate-100 rounded-2xl hover:border-indigo-200 bg-white shadow-sm flex flex-col space-y-2 transition-all';
+                        
+                        const isGrp = msg.group_id ? true : false;
+                        const convName = isGrp ? `Group: ${msg.group.name}` : `Direct Chat`;
+                        const timeStr = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                        const dateStr = new Date(msg.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' });
+                        
+                        // Dynamic styling & text highlight
+                        const highlightedMsg = highlightKeyword(msg.message, keyword);
+                        
+                        // Attachment preview if present
+                        let attachmentLabel = '';
+                        if (msg.attachment_relation) {
+                            attachmentLabel = `
+                                <div class="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-slate-100 text-[10px] text-slate-600 font-semibold select-none max-w-full">
+                                    <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                                    <span class="truncate">${msg.attachment_relation.file_name}</span>
+                                </div>
+                            `;
+                        } else if (msg.attachment) {
+                            attachmentLabel = `
+                                <div class="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-slate-100 text-[10px] text-slate-600 font-semibold select-none">
+                                    <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                                    <span>File Attachment</span>
+                                </div>
+                            `;
+                        }
+
+                        div.innerHTML = `
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-2">
+                                    <span class="font-bold text-xs text-slate-800">${escapeHtml(msg.sender.name)}</span>
+                                    <span class="text-[10px] text-slate-400 bg-slate-50 border border-slate-100 rounded px-1.5 py-0.5 font-medium">${convName}</span>
+                                </div>
+                                <span class="text-[10px] text-slate-400 font-medium">${dateStr} at ${timeStr}</span>
+                            </div>
+                            <p class="text-xs text-slate-600 break-words leading-relaxed">${highlightedMsg || '<span class="text-slate-400 italic">No text content</span>'}</p>
+                            <div class="flex items-center justify-between pt-1">
+                                ${attachmentLabel}
+                                <button type="button" class="jump-to-msg-btn text-[11px] font-bold text-indigo-600 hover:text-indigo-800 focus:outline-none flex items-center space-x-0.5 ml-auto" 
+                                        data-msg-id="${msg.id}" 
+                                        data-conv-id="${isGrp ? msg.group_id : (msg.sender_id === myId ? msg.receiver_id : msg.sender_id)}" 
+                                        data-is-group="${isGrp}">
+                                    <span>Jump to message</span>
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                </button>
+                            </div>
+                        `;
+
+                        advSearchResults.appendChild(div);
+                    });
+
+                    // Render Pagination Footer
+                    if (currentSearchData.messages.last_page > 1) {
+                        advPaginationInfo.innerText = `Page ${searchPage} of ${searchLastPage} (${currentSearchData.messages.total} total results)`;
+                        advPrevPageBtn.disabled = (searchPage === 1);
+                        advNextPageBtn.disabled = (searchPage === searchLastPage);
+                        advSearchPagination.classList.remove('hidden');
+                    }
+
+                } else if (searchTab === 'users') {
+                    const usrs = currentSearchData.users;
+                    if (!usrs || usrs.length === 0) {
+                        advSearchResults.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">No people matched your query.</div>`;
+                        return;
+                    }
+
+                    usrs.forEach(u => {
+                        const div = document.createElement('div');
+                        div.className = 'p-3 border border-slate-100 rounded-2xl bg-white shadow-sm flex items-center justify-between hover:border-slate-200 transition-all';
+                        
+                        div.innerHTML = `
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center font-bold text-indigo-600 text-sm">
+                                    ${escapeHtml(u.name.charAt(0).toUpperCase())}
+                                </div>
+                                <div>
+                                    <div class="font-bold text-xs text-slate-800">${escapeHtml(u.name)}</div>
+                                    <div class="text-[10px] text-slate-400">${escapeHtml(u.email)}</div>
+                                </div>
+                            </div>
+                            <button type="button" class="jump-to-conv-btn px-3 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 rounded-xl transition-all" 
+                                    data-conv-id="${u.id}" 
+                                    data-is-group="false">
+                                Chat
+                            </button>
+                        `;
+                        advSearchResults.appendChild(div);
+                    });
+
+                } else if (searchTab === 'groups') {
+                    const grps = currentSearchData.groups;
+                    if (!grps || grps.length === 0) {
+                        advSearchResults.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">No groups matched your query.</div>`;
+                        return;
+                    }
+
+                    grps.forEach(g => {
+                        const div = document.createElement('div');
+                        div.className = 'p-3 border border-slate-100 rounded-2xl bg-white shadow-sm flex items-center justify-between hover:border-slate-200 transition-all';
+                        
+                        div.innerHTML = `
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center font-bold text-emerald-600 text-sm">
+                                    ${escapeHtml(g.name.charAt(0).toUpperCase())}
+                                </div>
+                                <div>
+                                    <div class="font-bold text-xs text-slate-800">${escapeHtml(g.name)}</div>
+                                    <div class="text-[10px] text-slate-400">Group conversation</div>
+                                </div>
+                            </div>
+                            <button type="button" class="jump-to-conv-btn px-3 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 rounded-xl transition-all" 
+                                    data-conv-id="${g.id}" 
+                                    data-is-group="true">
+                                Chat
+                            </button>
+                        `;
+                        advSearchResults.appendChild(div);
+                    });
+                }
+            }
+
+            // Results Click Bindings
+            document.addEventListener('click', (e) => {
+                const jumpMsgBtn = e.target.closest('.jump-to-msg-btn');
+                const jumpConvBtn = e.target.closest('.jump-to-conv-btn');
+
+                if (jumpMsgBtn) {
+                    const messageId = jumpMsgBtn.getAttribute('data-msg-id');
+                    const convId = jumpMsgBtn.getAttribute('data-conv-id');
+                    const isGroup = jumpMsgBtn.getAttribute('data-is-group') === 'true';
+
+                    closeSearchModal();
+
+                    openContactChat(convId, isGroup).then(() => {
+                        // Wait a tick for the messages view to render
+                        setTimeout(() => {
+                            const msgEl = document.querySelector(`[data-message-id="${messageId}"]`);
+                            if (msgEl) {
+                                msgEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                msgEl.classList.add('message-highlight-flash');
+                                setTimeout(() => {
+                                    msgEl.classList.remove('message-highlight-flash');
+                                }, 2500);
+                            }
+                        }, 150);
+                    });
+                }
+
+                if (jumpConvBtn) {
+                    const convId = jumpConvBtn.getAttribute('data-conv-id');
+                    const isGroup = jumpConvBtn.getAttribute('data-is-group') === 'true';
+
+                    closeSearchModal();
+                    openContactChat(convId, isGroup);
+                }
+            });
+
+            // Safe HTML Highlighting Helper
+            function highlightKeyword(text, keyword) {
+                if (!text) return '';
+                const escapedText = escapeHtml(text);
+                if (!keyword) return escapedText;
+
+                const escapedKeyword = keyword.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+                const regex = new RegExp(`(${escapedKeyword})`, 'gi');
+                return escapedText.replace(regex, '<mark class="bg-yellow-200 text-slate-900 px-0.5 rounded font-semibold">$1</mark>');
+            }
+
+            function escapeHtml(str) {
+                return str
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
+            }
+
+            function escapeHtml(str) {
+                return str
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
+            }
+
+            // ==========================================
+            // MESSAGE-TO-TASK CONVERSION SYSTEM LOGIC
+            // ==========================================
+            const myName = '{{ auth()->user()->name }}';
+            const tasksModal = document.getElementById('tasks-modal');
+            const tasksModalContent = document.getElementById('tasks-modal-content');
+            const closeTasksModalBtn = document.getElementById('close-tasks-modal');
+            const tasksListView = document.getElementById('tasks-list-view');
+            const taskFormView = document.getElementById('task-form-view');
+            const tasksListContainer = document.getElementById('tasks-list-container');
+            const taskAddNewBtn = document.getElementById('task-add-new-btn');
+            
+            // Form elements
+            const taskFormId = document.getElementById('task-form-id');
+            const taskFormMessageId = document.getElementById('task-form-message-id');
+            const taskTitle = document.getElementById('task-title');
+            const taskTitleError = document.getElementById('task-title-error');
+            const taskDescription = document.getElementById('task-description');
+            const taskAssignee = document.getElementById('task-assignee');
+            const taskDeadline = document.getElementById('task-deadline');
+            const taskPriority = document.getElementById('task-priority');
+            const taskStatus = document.getElementById('task-status');
+            const taskFormCancelBtn = document.getElementById('task-form-cancel-btn');
+            const taskFormDeleteBtn = document.getElementById('task-form-delete-btn');
+
+            let currentTasks = [];
+            let activeTaskFilter = 'all';
+
+            // Open/Close Tasks Modal
+            function openTasksModal() {
+                if (tasksModal) {
+                    tasksModal.classList.remove('hidden');
+                    setTimeout(() => {
+                        tasksModalContent.classList.remove('scale-95', 'opacity-0');
+                        tasksModalContent.classList.add('scale-100', 'opacity-100');
+                    }, 10);
+                    showTasksList();
+                    fetchAndRenderTasks();
+                }
+            }
+
+            function closeTasksModal() {
+                if (tasksModal) {
+                    tasksModalContent.classList.remove('scale-100', 'opacity-100');
+                    tasksModalContent.classList.add('scale-95', 'opacity-0');
+                    setTimeout(() => {
+                        tasksModal.classList.add('hidden');
+                    }, 150);
+                }
+            }
+
+            if (closeTasksModalBtn) {
+                closeTasksModalBtn.addEventListener('click', closeTasksModal);
+            }
+            
+            if (tasksModal) {
+                tasksModal.addEventListener('click', (e) => {
+                    if (e.target === tasksModal) {
+                        closeTasksModal();
+                    }
+                });
+            }
+
+            // View Management
+            function showTasksList() {
+                taskFormView.classList.add('hidden');
+                tasksListView.classList.remove('hidden');
+                document.getElementById('tasks-modal-title').innerText = isActiveGroup ? 'Group Tasks' : 'Tasks';
+            }
+
+            function showTaskForm(isEdit = false) {
+                tasksListView.classList.add('hidden');
+                taskFormView.classList.remove('hidden');
+                taskTitleError.classList.add('hidden');
+                document.getElementById('tasks-modal-title').innerText = isEdit ? 'Edit Task' : 'Create Task';
+                
+                if (isEdit) {
+                    taskFormDeleteBtn.classList.remove('hidden');
+                } else {
+                    taskFormDeleteBtn.classList.add('hidden');
+                }
+
+                // Populate Assignees Dropdown
+                populateAssigneeDropdown();
+            }
+
+            taskAddNewBtn.addEventListener('click', () => {
+                resetTaskForm();
+                showTaskForm(false);
+            });
+
+            taskFormCancelBtn.addEventListener('click', showTasksList);
+
+            function resetTaskForm() {
+                taskFormId.value = '';
+                taskFormMessageId.value = '';
+                taskTitle.value = '';
+                taskDescription.value = '';
+                taskDeadline.value = '';
+                taskPriority.value = 'medium';
+                taskStatus.value = 'pending';
+            }
+
+            // Populate Assignees Dropdown
+            function populateAssigneeDropdown(selectedId = null) {
+                // Clear existing options except first
+                taskAssignee.innerHTML = '<option value="">Unassigned</option>';
+
+                if (isActiveGroup) {
+                    // Group chat: fetch members dynamically
+                    fetch(`/chat/group/${activeContactId}/details`)
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data.success && data.members) {
+                                data.members.forEach(m => {
+                                    const opt = document.createElement('option');
+                                    opt.value = m.id;
+                                    opt.innerText = m.name;
+                                    if (selectedId && parseInt(selectedId) === m.id) {
+                                        opt.selected = true;
+                                    }
+                                    taskAssignee.appendChild(opt);
+                                });
+                            }
+                        })
+                        .catch(err => console.error('Error loading group members for tasks:', err));
+                } else {
+                    // Direct chat: assignees are current user (myId) and active contact
+                    const contactName = document.querySelector('#chat-header h3') ? document.querySelector('#chat-header h3').innerText.trim() : 'Contact';
+                    
+                    const optMe = document.createElement('option');
+                    optMe.value = myId;
+                    optMe.innerText = myName + ' (Me)';
+                    if (selectedId && parseInt(selectedId) === myId) {
+                        optMe.selected = true;
+                    }
+                    taskAssignee.appendChild(optMe);
+
+                    const optContact = document.createElement('option');
+                    optContact.value = activeContactId;
+                    optContact.innerText = contactName;
+                    if (selectedId && parseInt(selectedId) === activeContactId) {
+                        optContact.selected = true;
+                    }
+                    taskAssignee.appendChild(optContact);
+                }
+            }
+
+            // Fetch and Render Tasks
+            function fetchAndRenderTasks() {
+                if (!activeContactId) return;
+
+                tasksListContainer.innerHTML = `
+                    <div class="flex items-center justify-center py-12 text-slate-400">
+                        <svg class="w-6 h-6 animate-spin mr-2" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                        <span>Loading tasks...</span>
+                    </div>
+                `;
+
+                const params = isActiveGroup ? `group_id=${activeContactId}` : `direct_user_id=${activeContactId}`;
+                
+                fetch(`/chat/tasks?${params}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            currentTasks = data.tasks;
+                            renderTasks();
+                            updateTasksBadgeCountLocally();
+                        } else {
+                            tasksListContainer.innerHTML = '<div class="text-center py-10 text-rose-500 font-semibold">Failed to load tasks.</div>';
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Fetch tasks error:', err);
+                        tasksListContainer.innerHTML = '<div class="text-center py-10 text-rose-500 font-semibold">Network error occurred while fetching tasks.</div>';
+                    });
+            }
+
+            function renderTasks() {
+                tasksListContainer.innerHTML = '';
+                
+                // Filter currentTasks
+                const filtered = currentTasks.filter(t => {
+                    if (activeTaskFilter === 'all') return true;
+                    return t.status === activeTaskFilter;
+                });
+
+                if (filtered.length === 0) {
+                    tasksListContainer.innerHTML = `
+                        <div class="flex flex-col items-center justify-center py-16 text-slate-400 text-center">
+                            <svg class="w-12 h-12 text-slate-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                            </svg>
+                            <p class="text-sm font-semibold text-slate-600">No tasks found</p>
+                            <p class="text-xs text-slate-400 mt-1">Change filters or create a new task to get started.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                filtered.forEach(t => {
+                    const div = document.createElement('div');
+                    
+                    // Priority Pill Classes
+                    let priorityClass = '';
+                    if (t.priority === 'high') {
+                        priorityClass = 'bg-rose-50 text-rose-700 border border-rose-100';
+                    } else if (t.priority === 'low') {
+                        priorityClass = 'bg-blue-50 text-blue-700 border border-blue-100';
+                    } else {
+                        priorityClass = 'bg-amber-50 text-amber-700 border border-amber-100';
+                    }
+
+                    // Status Badge Classes
+                    let statusClass = '';
+                    if (t.status === 'completed') {
+                        statusClass = 'bg-emerald-100 text-emerald-800';
+                    } else if (t.status === 'in_progress') {
+                        statusClass = 'bg-indigo-100 text-indigo-800';
+                    } else {
+                        statusClass = 'bg-slate-100 text-slate-800';
+                    }
+
+                    // Overdue detection
+                    const isOverdue = t.deadline && new Date(t.deadline) < new Date().setHours(0,0,0,0) && t.status !== 'completed';
+                    
+                    div.innerHTML = `
+                        <div class="p-4 rounded-2xl bg-white border border-slate-100 shadow-sm flex items-start space-x-3 transition-all hover:border-slate-200">
+                            <!-- Toggle Status Checkbox -->
+                            <button type="button" class="toggle-task-complete-btn mt-0.5 p-1 rounded-full border-2 ${t.status === 'completed' ? 'border-emerald-500 bg-emerald-50 text-emerald-600' : 'border-slate-300 text-transparent hover:border-slate-400'} transition-colors" data-task-id="${t.id}" data-status="${t.status}">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                            </button>
+
+                            <!-- Content -->
+                            <div class="flex-1 min-w-0 space-y-1">
+                                <div class="flex items-start justify-between">
+                                    <h4 class="text-sm font-semibold text-slate-800 ${t.status === 'completed' ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</h4>
+                                    <div class="flex items-center space-x-1.5 ml-2 flex-shrink-0">
+                                        <span class="text-[9px] sm:text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${priorityClass}">${t.priority}</span>
+                                        <span class="text-[9px] sm:text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${statusClass}">${t.status.replace('_', ' ')}</span>
+                                    </div>
+                                </div>
+                                ${t.description ? `<p class="text-xs text-slate-500 leading-relaxed max-w-full break-words whitespace-pre-wrap">${escapeHtml(t.description)}</p>` : ''}
+                                
+                                <div class="flex flex-wrap items-center gap-3 pt-2 text-[10px] sm:text-[11px] text-slate-400 font-medium">
+                                    <!-- Assignee -->
+                                    <span class="flex items-center space-x-1">
+                                        <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                                        <span>${escapeHtml(t.assignee_name || 'Unassigned')}</span>
+                                    </span>
+                                    <!-- Deadline -->
+                                    <span class="${isOverdue ? 'text-rose-600 font-semibold' : ''} flex items-center space-x-1">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                        <span>${t.deadline ? `Due ${new Date(t.deadline).toLocaleDateString([], {month: 'short', day: 'numeric', year: 'numeric'})}` : 'No deadline'}</span>
+                                    </span>
+                                    <!-- Actions -->
+                                    <div class="flex items-center space-x-2.5 ml-auto">
+                                        ${t.message_id ? `<button type="button" class="jump-to-task-msg-btn text-[10px] sm:text-[11px] font-bold text-slate-400 hover:text-indigo-600 flex items-center space-x-0.5 transition-colors" data-msg-id="${t.message_id}"><span>View message</span></button>` : ''}
+                                        <button type="button" class="edit-task-btn text-[10px] sm:text-[11px] font-bold text-slate-400 hover:text-indigo-600 transition-colors" data-task-id="${t.id}">Edit</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    tasksListContainer.appendChild(div);
+                });
+            }
+
+            // Update badge count locally based on currentTasks list
+            function updateTasksBadgeCountLocally() {
+                const pendingCount = currentTasks.filter(t => t.status !== 'completed').length;
+                const badge = document.getElementById('tasks-badge');
+                if (badge) {
+                    if (pendingCount > 0) {
+                        badge.innerText = pendingCount;
+                        badge.classList.remove('hidden');
+                    } else {
+                        badge.innerText = '0';
+                        badge.classList.add('hidden');
+                    }
+                }
+            }
+
+            // Convert message to task logic
+            function convertMessageToTask(messageId, messageText) {
+                resetTaskForm();
+                
+                // Prefill title with truncated text
+                let cleanTitle = messageText.trim();
+                if (cleanTitle.length > 60) {
+                    cleanTitle = cleanTitle.substring(0, 57) + '...';
+                }
+                
+                taskTitle.value = cleanTitle;
+                taskDescription.value = messageText;
+                taskFormMessageId.value = messageId;
+                
+                showTaskForm(false);
+                openTasksModal();
+            }
+
+            // Handle Filter Clicks
+            document.querySelectorAll('.task-filter-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.task-filter-btn').forEach(b => {
+                        b.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+                        b.classList.add('bg-white', 'border', 'border-slate-200', 'text-slate-600', 'hover:bg-slate-50');
+                    });
+                    this.classList.remove('bg-white', 'border', 'border-slate-200', 'text-slate-600', 'hover:bg-slate-50');
+                    this.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+                    
+                    activeTaskFilter = this.getAttribute('data-filter');
+                    renderTasks();
+                });
+            });
+
+            // Form Submit (Create/Update Task)
+            taskFormView.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const titleVal = taskTitle.value.trim();
+                if (!titleVal) {
+                    taskTitleError.classList.remove('hidden');
+                    return;
+                }
+
+                const taskId = taskFormId.value;
+                const isEdit = taskId ? true : false;
+                
+                const payload = {
+                    title: titleVal,
+                    description: taskDescription.value.trim(),
+                    assigned_to: taskAssignee.value || null,
+                    deadline: taskDeadline.value || null,
+                    priority: taskPriority.value,
+                    status: taskStatus.value,
+                    _token: document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                };
+
+                const url = isEdit ? `/chat/tasks/${taskId}` : '/chat/tasks';
+                const method = isEdit ? 'PUT' : 'POST';
+
+                if (!isEdit) {
+                    // Include conversation tags
+                    payload.message_id = taskFormMessageId.value || null;
+                    if (isActiveGroup) {
+                        payload.group_id = activeContactId;
+                    } else {
+                        payload.direct_user_id = activeContactId;
+                    }
+                }
+
+                const submitBtn = document.getElementById('task-form-submit-btn');
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-50');
+
+                fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => res.json())
+                .then(data => {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-50');
+                    if (data.success) {
+                        showTasksList();
+                        fetchAndRenderTasks();
+                    } else {
+                        alert('Failed to save task.');
+                    }
+                })
+                .catch(err => {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-50');
+                    console.error('Save task error:', err);
+                    alert('Network error occurred.');
+                });
+            });
+
+            // Task Actions & Click Delegation inside Modal
+            document.addEventListener('click', (e) => {
+                // Open Tasks Header Click
+                const openTasksBtn = e.target.closest('#open-tasks-btn');
+                if (openTasksBtn) {
+                    openTasksModal();
+                    return;
+                }
+
+                // Edit Task Click
+                const editTaskBtn = e.target.closest('.edit-task-btn');
+                if (editTaskBtn) {
+                    const taskId = editTaskBtn.getAttribute('data-task-id');
+                    const task = currentTasks.find(t => t.id == taskId);
+                    if (task) {
+                        resetTaskForm();
+                        taskFormId.value = task.id;
+                        taskFormMessageId.value = task.message_id || '';
+                        taskTitle.value = task.title;
+                        taskDescription.value = task.description || '';
+                        taskDeadline.value = task.deadline ? task.deadline.substring(0, 10) : '';
+                        taskPriority.value = task.priority;
+                        taskStatus.value = task.status;
+                        
+                        showTaskForm(true);
+                    }
+                    return;
+                }
+
+                // Toggle complete checkbox click
+                const toggleCompleteBtn = e.target.closest('.toggle-task-complete-btn');
+                if (toggleCompleteBtn) {
+                    const taskId = toggleCompleteBtn.getAttribute('data-task-id');
+                    const currentStatus = toggleCompleteBtn.getAttribute('data-status');
+                    const newStatus = (currentStatus === 'completed') ? 'pending' : 'completed';
+                    
+                    fetch(`/chat/tasks/${taskId}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ status: newStatus })
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            fetchAndRenderTasks();
+                        }
+                    })
+                    .catch(err => console.error('Error toggling task complete status:', err));
+                    return;
+                }
+
+                // Jump to original message bubble
+                const jumpTaskMsgBtn = e.target.closest('.jump-to-task-msg-btn');
+                if (jumpTaskMsgBtn) {
+                    const msgId = jumpTaskMsgBtn.getAttribute('data-msg-id');
+                    closeTasksModal();
+                    
+                    setTimeout(() => {
+                        const msgEl = document.querySelector(`[data-message-id="${msgId}"]`);
+                        if (msgEl) {
+                            msgEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            msgEl.classList.add('message-highlight-flash');
+                            setTimeout(() => {
+                                msgEl.classList.remove('message-highlight-flash');
+                            }, 2500);
+                        } else {
+                            alert('Original message could not be found in active viewport.');
+                        }
+                    }, 200);
+                    return;
+                }
+            });
+
+            // Handle Task Deletion
+            taskFormDeleteBtn.addEventListener('click', function() {
+                const taskId = taskFormId.value;
+                if (!taskId) return;
+
+                if (confirm('Are you sure you want to delete this task?')) {
+                    fetch(`/chat/tasks/${taskId}`, {
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                            'Accept': 'application/json'
+                        }
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            showTasksList();
+                            fetchAndRenderTasks();
+                        } else {
+                            alert('Failed to delete task.');
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Delete task error:', err);
+                        alert('Network error occurred.');
+                    });
+                }
+            });
+
+            // Live broadcast updates handler
+            function handleIncomingTaskUpdate(e) {
+                const task = e.task;
+                
+                // Determine if this task belongs to the active conversation
+                let isTaskForActive = false;
+                if (task.group_id) {
+                    isTaskForActive = (isActiveGroup && activeContactId === parseInt(task.group_id));
+                } else {
+                    isTaskForActive = (!isActiveGroup && (
+                        (parseInt(task.direct_user_id) === activeContactId && parseInt(task.created_by) === myId) ||
+                        (parseInt(task.direct_user_id) === myId && parseInt(task.created_by) === activeContactId)
+                    ));
+                }
+
+                if (isTaskForActive) {
+                    // Update currentTasks collection in-memory if loading
+                    if (tasksModal && !tasksModal.classList.contains('hidden') && tasksListView && !tasksListView.classList.contains('hidden')) {
+                        fetchAndRenderTasks();
+                    } else {
+                        // Just update the header tasks badge dynamically
+                        updateTasksBadgeLive();
+                    }
+                }
+            }
+
+            function updateTasksBadgeLive() {
+                if (!activeContactId) return;
+                const params = isActiveGroup ? `group_id=${activeContactId}` : `direct_user_id=${activeContactId}`;
+                fetch(`/chat/tasks?${params}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            currentTasks = data.tasks;
+                            updateTasksBadgeCountLocally();
+                        }
+                    });
+            }
+
+            // ==========================================
+            // POLL SYSTEM LOGIC
+            // ==========================================
+            function openPollModal() {
+                if (createPollModal) {
+                    createPollModal.classList.remove('hidden');
+                    setTimeout(() => {
+                        createPollModalContent.classList.remove('scale-95', 'opacity-0');
+                        createPollModalContent.classList.add('scale-100', 'opacity-100');
+                    }, 10);
+                }
+            }
+
+            function closePollModal() {
+                if (createPollModal) {
+                    createPollModalContent.classList.remove('scale-100', 'opacity-100');
+                    createPollModalContent.classList.add('scale-95', 'opacity-0');
+                    setTimeout(() => {
+                        createPollModal.classList.add('hidden');
+                        createPollForm.reset();
+                        // Reset options to original 2 inputs
+                        pollOptionsContainer.innerHTML = `
+                            <div class="flex items-center space-x-2 option-input-wrapper">
+                                <input type="text" name="options[]" required class="flex-1 px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400" placeholder="Option 1">
+                                <div class="w-8 h-8 flex-shrink-0"></div>
+                            </div>
+                            <div class="flex items-center space-x-2 option-input-wrapper">
+                                <input type="text" name="options[]" required class="flex-1 px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400" placeholder="Option 2">
+                                <div class="w-8 h-8 flex-shrink-0"></div>
+                            </div>
+                        `;
+                    }, 150);
+                }
+            }
+
+            if (createPollBtn) {
+                createPollBtn.addEventListener('click', openPollModal);
+            }
+
+            if (closeCreatePollModalBtn) {
+                closeCreatePollModalBtn.addEventListener('click', closePollModal);
+            }
+
+            if (cancelCreatePollBtn) {
+                cancelCreatePollBtn.addEventListener('click', closePollModal);
+            }
+
+            if (createPollModal) {
+                createPollModal.addEventListener('click', (e) => {
+                    if (e.target === createPollModal) {
+                        closePollModal();
+                    }
+                });
+            }
+
+            // Dynamic Option Rows Adding
+            if (addPollOptionBtn) {
+                addPollOptionBtn.addEventListener('click', () => {
+                    const wrappers = pollOptionsContainer.querySelectorAll('.option-input-wrapper');
+                    if (wrappers.length >= 10) {
+                        alert('You can add up to 10 options.');
+                        return;
+                    }
+                    
+                    const nextNum = wrappers.length + 1;
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center space-x-2 option-input-wrapper';
+                    div.innerHTML = `
+                        <input type="text" name="options[]" required class="flex-1 px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400" placeholder="Option ${nextNum}">
+                        <button type="button" class="remove-option-btn w-8 h-8 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-all flex items-center justify-center focus:outline-none flex-shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </button>
+                    `;
+                    pollOptionsContainer.appendChild(div);
+                    div.querySelector('input').focus();
+                });
+            }
+
+            // Remove option button delegation
+            if (pollOptionsContainer) {
+                pollOptionsContainer.addEventListener('click', (e) => {
+                    const removeBtn = e.target.closest('.remove-option-btn');
+                    if (removeBtn) {
+                        const wrapper = removeBtn.closest('.option-input-wrapper');
+                        if (wrapper) {
+                            wrapper.remove();
+                            // Re-label placeholders
+                            const wrappers = pollOptionsContainer.querySelectorAll('.option-input-wrapper');
+                            wrappers.forEach((w, idx) => {
+                                const input = w.querySelector('input');
+                                if (input) {
+                                    input.placeholder = `Option ${idx + 1}`;
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+
+            // Create Poll Submit Action
+            if (createPollForm) {
+                createPollForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    
+                    const question = document.getElementById('poll-question-input').value.trim();
+                    const optionsElements = Array.from(pollOptionsContainer.querySelectorAll('input[name="options[]"]'));
+                    const options = optionsElements.map(el => el.value.trim()).filter(val => val !== '');
+                    
+                    if (options.length < 2) {
+                        alert('You must provide at least 2 options.');
+                        return;
+                    }
+                    
+                    const expiresAt = document.getElementById('poll-expires-at-input').value;
+                    const isAnonymous = document.getElementById('poll-is-anonymous-input').checked ? 1 : 0;
+                    
+                    const submitBtn = document.getElementById('submit-create-poll-btn');
+                    submitBtn.disabled = true;
+                    submitBtn.classList.add('opacity-50');
+                    
+                    const payload = {
+                        question: question,
+                        options: options,
+                        expires_at: expiresAt || null,
+                        is_anonymous: isAnonymous,
+                        group_id: activeContactId,
+                        _token: document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    };
+                    
+                    fetch('/chat/polls', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify(payload)
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        submitBtn.disabled = false;
+                        submitBtn.classList.remove('opacity-50');
+                        
+                        if (data.success) {
+                            closePollModal();
+                            
+                            // Append the message to the view
+                            const messagesWrapper = document.getElementById('chat-messages');
+                            if (messagesWrapper) {
+                                const tempDiv = document.createElement('div');
+                                tempDiv.innerHTML = data.message;
+                                messagesWrapper.appendChild(tempDiv.firstElementChild);
+                                scrollToBottom();
+                                initAudioPlayers();
+                            }
+                        } else {
+                            alert(data.message || 'Failed to create poll.');
+                        }
+                    })
+                    .catch(err => {
+                        submitBtn.disabled = false;
+                        submitBtn.classList.remove('opacity-50');
+                        console.error('Create poll error:', err);
+                        alert('Network error occurred.');
+                    });
+                });
+            }
+
+            // Handle voting change delegation in chat messages area
+            document.addEventListener('change', (e) => {
+                const radio = e.target.closest('.poll-vote-radio');
+                if (radio) {
+                    const pollCard = radio.closest('.poll-card');
+                    const pollId = pollCard.getAttribute('data-poll-id');
+                    const optionId = radio.value;
+                    
+                    // Check if poll is expired
+                    if (pollCard.getAttribute('data-expired') === 'true') {
+                        alert('This poll has expired.');
+                        return;
+                    }
+                    
+                    fetch(`/chat/polls/${pollId}/vote`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ option_id: optionId })
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            updatePollUI(data.poll);
+                        } else {
+                            alert(data.message || 'Failed to register vote.');
+                        }
+                    })
+                    .catch(err => console.error('Error voting on poll:', err));
+                }
+            });
+
+            // Handle clear vote click delegation
+            document.addEventListener('click', (e) => {
+                const clearBtn = e.target.closest('.clear-poll-vote-btn');
+                if (clearBtn) {
+                    const pollId = clearBtn.getAttribute('data-poll-id');
+                    const pollCard = clearBtn.closest('.poll-card');
+                    
+                    // Check if poll is expired
+                    if (pollCard.getAttribute('data-expired') === 'true') {
+                        alert('This poll has expired.');
+                        return;
+                    }
+                    
+                    fetch(`/chat/polls/${pollId}/vote`, {
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                            'Accept': 'application/json'
+                        }
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            updatePollUI(data.poll);
+                        } else {
+                            alert(data.message || 'Failed to clear vote.');
+                        }
+                    })
+                    .catch(err => console.error('Error clearing vote:', err));
+                }
+            });
+
+            function updatePollUI(poll) {
+                const pollCard = document.querySelector(`.poll-card[data-poll-id="${poll.id}"]`);
+                if (!pollCard) return;
+                
+                pollCard.setAttribute('data-expired', poll.is_expired ? 'true' : 'false');
+                
+                // Locked badge
+                const badgesContainer = pollCard.querySelector('.flex.items-center.space-x-1.flex-shrink-0');
+                if (badgesContainer) {
+                    let lockedBadge = badgesContainer.querySelector('.bg-rose-100');
+                    if (poll.is_expired && !lockedBadge) {
+                        lockedBadge = document.createElement('span');
+                        lockedBadge.className = 'text-[9px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full font-bold select-none';
+                        lockedBadge.innerText = '🔒 Locked';
+                        badgesContainer.appendChild(lockedBadge);
+                    } else if (!poll.is_expired && lockedBadge) {
+                        lockedBadge.remove();
+                    }
+                }
+                
+                // Total votes label
+                const totalVotesLabel = pollCard.querySelector('.total-votes-label');
+                if (totalVotesLabel) {
+                    totalVotesLabel.innerText = `${poll.total_votes} total votes`;
+                }
+                
+                // Remove vote button
+                let clearBtn = pollCard.querySelector('.clear-poll-vote-btn');
+                const footer = pollCard.querySelector('.border-t');
+                if (poll.user_vote_option_id && !poll.is_expired) {
+                    if (!clearBtn && footer) {
+                        clearBtn = document.createElement('button');
+                        clearBtn.type = 'button';
+                        clearBtn.className = 'clear-poll-vote-btn text-indigo-500 hover:text-indigo-700 font-extrabold focus:outline-none transition-colors';
+                        clearBtn.setAttribute('data-poll-id', poll.id);
+                        clearBtn.innerText = 'Remove vote';
+                        footer.appendChild(clearBtn);
+                    }
+                } else {
+                    if (clearBtn) {
+                        clearBtn.remove();
+                    }
+                }
+                
+                // Options update
+                poll.options.forEach(opt => {
+                    const optRow = pollCard.querySelector(`.option-row[data-option-id="${opt.id}"]`);
+                    if (optRow) {
+                        // Percentage text
+                        const percentageText = optRow.querySelector('.percentage-text');
+                        if (percentageText) {
+                            percentageText.innerHTML = `${opt.percentage}% <span class="text-[10px] font-semibold text-slate-400">(${opt.votes_count})</span>`;
+                        }
+                        
+                        // Fill width
+                        const fill = optRow.querySelector('.progress-bar-fill');
+                        if (fill) {
+                            fill.style.width = `${opt.percentage}%`;
+                        }
+                        
+                        // Radio state
+                        const radio = optRow.querySelector('.poll-vote-radio');
+                        if (radio) {
+                            radio.checked = (poll.user_vote_option_id === opt.id);
+                            if (poll.is_expired) {
+                                radio.disabled = true;
+                                radio.closest('label').classList.remove('cursor-pointer');
+                                radio.closest('label').classList.add('cursor-not-allowed');
+                            } else {
+                                radio.disabled = false;
+                                radio.closest('label').classList.remove('cursor-not-allowed');
+                                radio.closest('label').classList.add('cursor-pointer');
+                            }
+                        }
+                        
+                        // Text style
+                        const optionText = optRow.querySelector('.option-text');
+                        if (optionText) {
+                            if (poll.user_vote_option_id === opt.id) {
+                                optionText.classList.add('text-indigo-600', 'font-extrabold');
+                                optionText.classList.remove('text-slate-700');
+                            } else {
+                                optionText.classList.remove('text-indigo-600', 'font-extrabold');
+                                optionText.classList.add('text-slate-700');
+                            }
+                        }
+                        
+                        // Voters avatars list (public poll)
+                        let voterAvatarsContainer = optRow.querySelector('.voter-avatars-list');
+                        if (!poll.is_anonymous && opt.voters.length > 0) {
+                            if (!voterAvatarsContainer) {
+                                voterAvatarsContainer = document.createElement('div');
+                                voterAvatarsContainer.className = 'flex -space-x-1.5 overflow-hidden mt-2 mb-0.5 voter-avatars-list';
+                                optRow.appendChild(voterAvatarsContainer);
+                            }
+                            
+                            voterAvatarsContainer.innerHTML = opt.voters.map(v => `
+                                <img class="inline-block h-5 w-5 rounded-full ring-2 ring-white object-cover select-none" 
+                                     src="${v.avatar_url}" 
+                                     alt="${escapeHtml(v.name)}" 
+                                     title="${escapeHtml(v.name)}">
+                            `).join('');
+                        } else {
+                            if (voterAvatarsContainer) {
+                                voterAvatarsContainer.remove();
+                            }
+                        }
+                    }
+                });
+            }
 
             // Handle browser unload / visibility change to toggle presence to offline
             window.addEventListener('beforeunload', function() {

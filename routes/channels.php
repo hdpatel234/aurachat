@@ -17,3 +17,7 @@ Broadcast::channel('online', function ($user) {
         'email' => $user->email,
     ];
 });
+
+Broadcast::channel('presence.status', function ($user) {
+    return auth()->check();
+});

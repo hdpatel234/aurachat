@@ -60,7 +60,7 @@ class ChatService
     /**
      * Send a message from one user to another.
      */
-    public function sendMessage($senderId, $receiverId, $messageText, ?UploadedFile $attachment = null)
+    public function sendMessage($senderId, $receiverId, $messageText, ?UploadedFile $attachment = null, ?int $attachmentId = null)
     {
         $attachmentPath = null;
         if ($attachment && $attachment->isValid()) {
@@ -69,15 +69,29 @@ class ChatService
 
         $linkMetadata = $this->getLinkMetadataForText($messageText);
 
-        return Message::create([
+        $message = Message::create([
             'sender_id' => $senderId,
             'receiver_id' => $receiverId,
             'message' => $messageText ?? '',
             'attachment' => $attachmentPath,
             'is_read' => false,
             'is_seen' => false,
+            'status' => 'sent',
             'link_metadata' => $linkMetadata,
         ]);
+
+        if ($attachmentId) {
+            $attachmentModel = \App\Models\Attachment::find($attachmentId);
+            if ($attachmentModel) {
+                $attachmentModel->update(['message_id' => $message->id]);
+            }
+        }
+
+        // Auto summarize check
+        $conversationId = 'direct_' . min($senderId, $receiverId) . '_' . max($senderId, $receiverId);
+        $this->checkAndTriggerAutoSummary($conversationId);
+
+        return $message;
     }
 
     /**
@@ -90,7 +104,7 @@ class ChatService
         })->orWhere(function ($q) use ($userId, $contactId) {
             $q->where('sender_id', $contactId)->where('receiver_id', $userId);
         })
-        ->with(['reactions', 'reactions.user'])
+        ->with(['reactions', 'reactions.user', 'attachmentRelation', 'poll', 'poll.options', 'poll.options.votes.user', 'poll.creator'])
         ->orderBy('created_at', 'asc')
         ->get();
     }
@@ -106,7 +120,31 @@ class ChatService
             ->update([
                 'is_read' => true,
                 'is_seen' => true,
+                'is_delivered' => true,
+                'status' => 'seen',
             ]);
+    }
+
+    /**
+     * Mark all undelivered messages for a user as delivered.
+     */
+    public function markMessagesAsDeliveredForUser($userId)
+    {
+        $undeliveredMessages = Message::where('receiver_id', $userId)
+            ->where('is_delivered', false)
+            ->where('is_read', false)
+            ->where('is_seen', false)
+            ->get();
+
+        foreach ($undeliveredMessages as $msg) {
+            $msg->update([
+                'is_delivered' => true,
+                'status' => 'delivered'
+            ]);
+            broadcast(new \App\Events\MessageDelivered($userId, $msg->sender_id, $msg->id))->toOthers();
+        }
+
+        return $undeliveredMessages->count();
     }
 
     /**
@@ -197,7 +235,7 @@ class ChatService
     public function getGroupChatHistory($groupId)
     {
         return Message::where('group_id', $groupId)
-            ->with(['sender', 'reactions', 'reactions.user'])
+            ->with(['sender', 'reactions', 'reactions.user', 'attachmentRelation', 'poll', 'poll.options', 'poll.options.votes.user', 'poll.creator'])
             ->orderBy('created_at', 'asc')
             ->get();
     }
@@ -205,7 +243,7 @@ class ChatService
     /**
      * Send a message to a group.
      */
-    public function sendGroupMessage($senderId, $groupId, $messageText, ?UploadedFile $attachment = null)
+    public function sendGroupMessage($senderId, $groupId, $messageText, ?UploadedFile $attachment = null, ?int $attachmentId = null)
     {
         $attachmentPath = null;
         if ($attachment && $attachment->isValid()) {
@@ -224,10 +262,21 @@ class ChatService
             'link_metadata' => $linkMetadata,
         ]);
 
+        if ($attachmentId) {
+            $attachmentModel = \App\Models\Attachment::find($attachmentId);
+            if ($attachmentModel) {
+                $attachmentModel->update(['message_id' => $message->id]);
+            }
+        }
+
         // Touch the sender's own membership updated_at so they don't count their own message as unread
         \App\Models\GroupMember::where('group_id', $groupId)
             ->where('user_id', $senderId)
             ->update(['updated_at' => now()]);
+
+        // Auto summarize check
+        $conversationId = 'group_' . $groupId;
+        $this->checkAndTriggerAutoSummary($conversationId);
 
         return $message;
     }
@@ -327,5 +376,36 @@ class ChatService
         }
 
         return null;
+    }
+
+    /**
+     * Check if the total message count is a multiple of 50 and trigger background summarization.
+     */
+    protected function checkAndTriggerAutoSummary(string $conversationId): void
+    {
+        try {
+            $count = 0;
+            if (str_starts_with($conversationId, 'group_')) {
+                $groupId = substr($conversationId, 6);
+                $count = Message::where('group_id', $groupId)->count();
+            } elseif (str_starts_with($conversationId, 'direct_')) {
+                $parts = explode('_', $conversationId);
+                $id1 = $parts[1] ?? null;
+                $id2 = $parts[2] ?? null;
+                if ($id1 && $id2) {
+                    $count = Message::whereNull('group_id')
+                        ->where(function ($q) use ($id1, $id2) {
+                            $q->where('sender_id', $id1)->where('receiver_id', $id2)
+                              ->orWhere('sender_id', $id2)->where('receiver_id', $id1);
+                        })->count();
+                }
+            }
+
+            if ($count > 0 && $count % 50 === 0) {
+                \App\Jobs\SummarizeConversationJob::dispatch($conversationId);
+            }
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Auto summary trigger failed: ' . $e->getMessage());
+        }
     }
 }

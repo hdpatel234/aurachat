@@ -25,6 +25,7 @@ class MessageSent implements ShouldBroadcast
     {
         $this->message = $message;
         $this->receiverId = $receiverId ?? $message->receiver_id;
+        $this->message->loadMissing(['sender', 'group', 'attachmentRelation']);
     }
 
     /**
@@ -57,8 +58,17 @@ class MessageSent implements ShouldBroadcast
             'message' => $this->message->message,
             'attachment' => $this->message->attachment,
             'attachment_url' => $this->message->attachment_url,
+            'attachment_relation' => $this->message->attachmentRelation ? [
+                'id' => $this->message->attachmentRelation->id,
+                'file_name' => $this->message->attachmentRelation->file_name,
+                'file_path' => $this->message->attachmentRelation->file_path,
+                'file_size' => $this->message->attachmentRelation->file_size,
+                'file_type' => $this->message->attachmentRelation->file_type,
+                'url' => $this->message->attachmentRelation->url,
+            ] : null,
             'is_read' => $this->message->is_read,
             'is_seen' => $this->message->is_seen,
+            'status' => $this->message->status,
             'link_metadata' => $this->message->link_metadata,
             'is_muted' => $this->isMuted,
             'created_at' => $this->message->created_at->toISOString(),

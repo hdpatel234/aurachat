@@ -39,16 +39,7 @@ class DashboardController extends Controller
         }
 
         // Fetch and mark undelivered messages as delivered
-        $undeliveredMessages = \App\Models\Message::where('receiver_id', $userId)
-            ->where('is_delivered', false)
-            ->where('is_read', false)
-            ->where('is_seen', false)
-            ->get();
-
-        foreach ($undeliveredMessages as $msg) {
-            $msg->update(['is_delivered' => true]);
-            broadcast(new \App\Events\MessageDelivered($userId, $msg->sender_id, $msg->id))->toOthers();
-        }
+        $this->chatService->markMessagesAsDeliveredForUser($userId);
 
         // Fetch unread messages that arrived while offline or not logged in
         $unreadMessages = \App\Models\Message::where('receiver_id', $userId)

@@ -14,17 +14,21 @@ class UserTyping implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public int $senderId;
+    public string $senderName;
     public int $receiverId;
     public bool $isTyping;
+    public ?int $groupId;
 
     /**
      * Create a new event instance.
      */
-    public function __construct(int $senderId, int $receiverId, bool $isTyping)
+    public function __construct(int $senderId, string $senderName, int $receiverId, bool $isTyping, ?int $groupId = null)
     {
         $this->senderId = $senderId;
+        $this->senderName = $senderName;
         $this->receiverId = $receiverId;
         $this->isTyping = $isTyping;
+        $this->groupId = $groupId;
     }
 
     /**
@@ -48,8 +52,10 @@ class UserTyping implements ShouldBroadcast
     {
         return [
             'sender_id' => $this->senderId,
+            'sender_name' => $this->senderName,
             'receiver_id' => $this->receiverId,
             'is_typing' => $this->isTyping,
+            'group_id' => $this->groupId,
         ];
     }
 }

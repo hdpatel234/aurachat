@@ -28,6 +28,12 @@ class PresenceController extends Controller
         $isOnline = (bool) $request->input('is_online', false);
         $this->chatService->updateUserStatus($userId, $isOnline);
 
+        broadcast(new \App\Events\UserPresenceChanged($userId, $isOnline, now()))->toOthers();
+
+        if ($isOnline) {
+            $this->chatService->markMessagesAsDeliveredForUser($userId);
+        }
+
         return response()->json([
             'success' => true,
             'is_online' => $isOnline,
