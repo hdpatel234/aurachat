@@ -273,6 +273,84 @@
                                     </button>
                                 </div>
                             </div>
+
+                            <!-- Right: Collapsible Memory Sidebar -->
+                            <div id="memory-sidebar" class="w-80 bg-white border-l border-slate-200/60 flex flex-col h-full flex-shrink-0 hidden transition-all duration-300">
+                                <!-- Sidebar Header -->
+                                <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 flex-shrink-0">
+                                    <h3 class="text-sm font-bold text-slate-800 flex items-center select-none">
+                                        <svg class="w-4.5 h-4.5 text-indigo-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                                        </svg>
+                                        Conversation Memory
+                                    </h3>
+                                    <button id="close-memory-sidebar-btn" type="button" class="p-1 rounded-lg text-slate-400 hover:bg-slate-150 hover:text-slate-600 transition-colors">
+                                        <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+
+                                <!-- Sidebar Navigation Tabs -->
+                                <div class="flex border-b border-slate-100 text-xs font-semibold flex-shrink-0 bg-slate-50/20">
+                                    <button type="button" id="memory-tab-list-btn" class="flex-1 py-2.5 text-center border-b-2 border-indigo-600 text-indigo-600 transition-all font-bold">
+                                        Stored Knowledge
+                                    </button>
+                                    <button type="button" id="memory-tab-ask-btn" class="flex-1 py-2.5 text-center border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition-all">
+                                        Ask AI
+                                    </button>
+                                </div>
+
+                                <!-- Tab 1: Stored Knowledge List -->
+                                <div id="memory-tab-list-content" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+                                    <!-- Search & Category Filters -->
+                                    <div class="p-3 border-b border-slate-100 bg-slate-50/30 flex flex-col space-y-2 flex-shrink-0">
+                                        <input type="text" id="memory-search-input" class="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:border-indigo-500 focus:outline-none" placeholder="Search memories...">
+                                        <select id="memory-category-filter" class="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:border-indigo-500 focus:outline-none">
+                                            <option value="all">All Categories</option>
+                                            <option value="decision">Decisions</option>
+                                            <option value="project">Project Details</option>
+                                            <option value="deployment">Deployments</option>
+                                            <option value="bug">Bugs & Fixes</option>
+                                            <option value="meeting">Meetings</option>
+                                            <option value="task">Tasks</option>
+                                        </select>
+                                    </div>
+
+                                    <!-- Memory List Scroll Area -->
+                                    <div id="memory-list-container" class="flex-1 overflow-y-auto p-4 space-y-3">
+                                        <!-- Populated via Javascript -->
+                                        <div class="text-center py-6 text-slate-400">Loading memories...</div>
+                                    </div>
+                                </div>
+
+                                <!-- Tab 2: Ask AI Q&A -->
+                                <div id="memory-tab-ask-content" class="flex-1 flex flex-col min-h-0 overflow-hidden hidden">
+                                    <div class="p-4 flex-1 flex flex-col min-h-0 space-y-4">
+                                        <!-- Question Input -->
+                                        <div class="flex flex-col space-y-2 flex-shrink-0">
+                                            <label for="memory-ask-input" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ask a question about this chat</label>
+                                            <textarea id="memory-ask-input" rows="3" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:outline-none placeholder-slate-400" placeholder="e.g. What did Haresh decide about payment integration?"></textarea>
+                                            <button type="button" id="submit-memory-ask-btn" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition-all hover:shadow-indigo-100 text-xs flex items-center justify-center space-x-1.5">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
+                                                </svg>
+                                                <span>Ask AI</span>
+                                            </button>
+                                        </div>
+
+                                        <!-- Answer Viewport -->
+                                        <div class="flex-1 flex flex-col min-h-0 border border-slate-100 rounded-xl bg-slate-50/30 overflow-hidden">
+                                            <div class="px-3 py-2 border-b border-slate-100 bg-slate-50/50 flex-shrink-0">
+                                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">AI Answer</span>
+                                            </div>
+                                            <div id="memory-ask-answer-body" class="flex-1 overflow-y-auto p-3 text-xs text-slate-600 whitespace-pre-wrap leading-relaxed select-text">
+                                                <div class="text-center py-6 text-slate-400">Ask a question above. Nexora will synthesize an answer using stored memories.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -752,6 +830,21 @@
             const createPollForm = document.getElementById('create-poll-form');
             const addPollOptionBtn = document.getElementById('add-poll-option-btn');
             const pollOptionsContainer = document.getElementById('poll-options-container');
+
+            // Memory Sidebar DOM elements
+            const memorySidebar = document.getElementById('memory-sidebar');
+            const closeMemorySidebarBtn = document.getElementById('close-memory-sidebar-btn');
+            const memoryTabListBtn = document.getElementById('memory-tab-list-btn');
+            const memoryTabAskBtn = document.getElementById('memory-tab-ask-btn');
+            const memoryTabListContent = document.getElementById('memory-tab-list-content');
+            const memoryTabAskContent = document.getElementById('memory-tab-ask-content');
+            const memorySearchInput = document.getElementById('memory-search-input');
+            const memoryCategoryFilter = document.getElementById('memory-category-filter');
+            const memoryListContainer = document.getElementById('memory-list-container');
+            const memoryAskInput = document.getElementById('memory-ask-input');
+            const submitMemoryAskBtn = document.getElementById('submit-memory-ask-btn');
+            const memoryAskAnswerBody = document.getElementById('memory-ask-answer-body');
+            const summarySidebar = document.getElementById('summary-sidebar');
 
             // Open modal
             const openModalAction = () => {

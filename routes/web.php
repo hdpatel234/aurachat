@@ -81,6 +81,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('chat/conversations/{conversationId}/summary', [\App\Http\Controllers\ConversationSummaryController::class, 'show'])->name('chat.summary.show');
     Route::post('chat/conversations/{conversationId}/summary', [\App\Http\Controllers\ConversationSummaryController::class, 'trigger'])->name('chat.summary.trigger');
 
+    // Conversation memories
+    Route::get('chat/conversations/{conversationId}/memories', [\App\Http\Controllers\ConversationMemoryController::class, 'index'])->name('chat.memories.index');
+    Route::post('chat/conversations/{conversationId}/memories/ask', [\App\Http\Controllers\ConversationMemoryController::class, 'ask'])->name('chat.memories.ask');
+    Route::delete('chat/memories/{memory}', [\App\Http\Controllers\ConversationMemoryController::class, 'destroy'])->name('chat.memories.destroy');
+
     // Profile management
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

@@ -54,6 +54,10 @@ class Message extends Model
                 }
             }
         });
+
+        static::created(function ($message) {
+            \App\Jobs\ProcessMessageForMemoryJob::dispatch($message->id);
+        });
     }
 
     /**

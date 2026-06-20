@@ -20,6 +20,11 @@ class AppServiceProvider extends ServiceProvider
                 return new \App\Services\DbNotificationService();
             }
         );
+
+        $this->app->bind(
+            \App\Services\Memory\MemoryIndexInterface::class,
+            \App\Services\Memory\DatabaseMemoryIndex::class
+        );
     }
 
     /**
